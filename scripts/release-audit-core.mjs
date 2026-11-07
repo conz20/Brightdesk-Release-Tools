@@ -1,0 +1,197 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { lstat, readdir } from "node:fs/promises";
+import { basename, isAbsolute, relative, resolve } from "node:path";
+
+export const EXPECTED_PROJECTS = Object.freeze([
+  "Brightdesk-suite",
+  "Brightdesk-Pages",
+  "Brightdesk-Sheets",
+  "Brightdesk-Decks",
+  "Brightdesk-Notes",
+  "Brightdesk-Database",
+  "Brightdesk-Forms",
+  "Brightdesk-Lists",
+  "Brightdesk-Planner",
+  "Brightdesk-To-Do",
+  "Brightdesk-Workspace"
+]);
+
+export const REQUIRED_ARTIFACTS = Object.freeze([
+  Object.freeze({ platform: "windows-x64", format: "nsis", extension: ".exe" }),
+  Object.freeze({ platform: "macos-universal", format: "dmg", extension: ".dmg" }),
+  Object.freeze({ platform: "macos-universal", format: "pkg", extension: ".pkg" }),
+  Object.freeze({ platform: "macos-universal", format: "zip", extension: ".zip" }),
+  Object.freeze({ platform: "linux-x64", format: "appimage", extension: ".AppImage" }),
+  Object.freeze({ platform: "linux-x64", format: "deb", extension: ".deb" })
+]);
+
+const PROJECT_SET = new Set(EXPECTED_PROJECTS);
+const ARTIFACT_BY_PAIR = new Map(
+  REQUIRED_ARTIFACTS.map((item) => [`${item.platform}/${item.format}`, item])
+);
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const COMMIT_SHA = /^[a-f0-9]{40}$/i;
+const SHA256 = /^[a-f0-9]{64}$/i;
+
+function safeFilename(value) {
+  return typeof value === "string" && value.length > 0 &&
+    value !== "." && value !== ".." && basename(value) === value &&
+    !value.includes("/") && !value.includes("\\") && !value.includes("\0");
+}
+
+function isWithinDirectory(directory, filename) {
+  const root = resolve(directory);
+  const candidate = resolve(root, filename);
+  const relativePath = relative(root, candidate);
+  return relativePath !== "" && relativePath !== ".." &&
+    !relativePath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) &&
+    !isAbsolute(relativePath);
+}
+
+async function verifyArtifactFile(artifact, directory, errors) {
+  const path = resolve(directory, artifact.file);
+  let metadata;
+  try {
+    metadata = await lstat(path);
+  } catch (error) {
+    errors.push(`Missing artifact file: ${artifact.file} (${error.code ?? "read error"})`);
+    return false;
+  }
+  if (metadata.isSymbolicLink()) {
+    errors.push(`Artifact must not be a symbolic link: ${artifact.file}`);
+    return false;
+  }
+  if (!metadata.isFile()) {
+    errors.push(`Artifact is not a regular file: ${artifact.file}`);
+    return false;
+  }
+  if (metadata.size !== artifact.sizeBytes) {
+    errors.push(`Artifact size mismatch for ${artifact.file}: expected ${artifact.sizeBytes}, found ${metadata.size}`);
+  }
+  let digest;
+  try {
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(path)) hash.update(chunk);
+    digest = hash.digest("hex");
+  } catch (error) {
+    errors.push(`Could not read artifact ${artifact.file}: ${error.code ?? "read error"}`);
+    return false;
+  }
+  if (digest.toLowerCase() !== artifact.sha256.toLowerCase()) {
+    errors.push(`Artifact SHA-256 mismatch for ${artifact.file}`);
+  }
+  return metadata.size === artifact.sizeBytes && digest.toLowerCase() === artifact.sha256.toLowerCase();
+}
+
+/** Read-only manifest and artifact verification. It never signs, uploads, tags or publishes. */
+export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}) {
+  const errors = [];
+  const seenProjects = new Set();
+  const artifactNames = new Set();
+  const repositories = Array.isArray(manifest?.repositories) ? manifest.repositories : [];
+  let manifestArtifactCount = 0;
+  let verifiedArtifactCount = 0;
+
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) errors.push("Manifest must be a JSON object");
+  if (manifest?.schemaVersion !== 1) errors.push("schemaVersion must be 1");
+  if (typeof manifest?.releaseVersion !== "string" || !SEMVER.test(manifest.releaseVersion)) {
+    errors.push("releaseVersion must be a valid semantic version");
+  }
+  if (typeof manifest?.createdAt !== "string" || !Number.isFinite(Date.parse(manifest.createdAt))) {
+    errors.push("createdAt must be a valid ISO-compatible date string");
+  }
+  if (!Array.isArray(manifest?.repositories)) errors.push("repositories must be an array");
+
+  for (const repository of repositories) {
+    const name = repository?.name;
+    if (typeof name !== "string" || !PROJECT_SET.has(name)) {
+      errors.push(`Unknown Brightdesk repository: ${String(name)}`);
+      continue;
+    }
+    if (seenProjects.has(name)) {
+      errors.push(`Duplicate repository: ${name}`);
+      continue;
+    }
+    seenProjects.add(name);
+
+    if (typeof repository.version !== "string" || !SEMVER.test(repository.version)) {
+      errors.push(`${name} version must be a valid semantic version`);
+    }
+    if (typeof repository.commit !== "string" || !COMMIT_SHA.test(repository.commit)) {
+      errors.push(`${name} commit must be a 40-character Git commit SHA`);
+    }
+    if (!Array.isArray(repository.artifacts)) {
+      errors.push(`${name} artifacts must be an array`);
+      continue;
+    }
+
+    const seenPairs = new Set();
+    for (const artifact of repository.artifacts) {
+      manifestArtifactCount += 1;
+      const pair = `${String(artifact?.platform)}/${String(artifact?.format)}`;
+      const specification = ARTIFACT_BY_PAIR.get(pair);
+      if (!specification) errors.push(`${name} has unsupported artifact ${pair}`);
+      if (seenPairs.has(pair)) errors.push(`${name} has duplicate artifact entry ${pair}`);
+      seenPairs.add(pair);
+
+      if (!safeFilename(artifact?.file) || !isWithinDirectory(artifactsDirectory ?? ".", artifact.file)) {
+        errors.push(`${name} has unsafe artifact filename: ${String(artifact?.file)}`);
+        continue;
+      }
+      if (specification && !artifact.file.endsWith(specification.extension)) {
+        errors.push(`${name} ${pair} file must end with ${specification.extension}`);
+      }
+      if (artifactNames.has(artifact.file)) errors.push(`Duplicate artifact filename: ${artifact.file}`);
+      artifactNames.add(artifact.file);
+      if (!Number.isSafeInteger(artifact?.sizeBytes) || artifact.sizeBytes <= 0) {
+        errors.push(`${name} ${pair} sizeBytes must be a positive safe integer`);
+      }
+      if (typeof artifact?.sha256 !== "string" || !SHA256.test(artifact.sha256)) {
+        errors.push(`${name} ${pair} sha256 must be a 64-character hexadecimal digest`);
+      }
+
+      if (artifactsDirectory && specification && Number.isSafeInteger(artifact.sizeBytes) && artifact.sizeBytes > 0 &&
+          typeof artifact.sha256 === "string" && SHA256.test(artifact.sha256)) {
+        if (await verifyArtifactFile(artifact, artifactsDirectory, errors)) verifiedArtifactCount += 1;
+      }
+    }
+
+    for (const required of REQUIRED_ARTIFACTS) {
+      const pair = `${required.platform}/${required.format}`;
+      if (!seenPairs.has(pair)) errors.push(`${name} is missing required artifact ${pair}`);
+    }
+  }
+
+  for (const expected of EXPECTED_PROJECTS) {
+    if (!seenProjects.has(expected)) errors.push(`Missing required repository: ${expected}`);
+  }
+  if (repositories.length !== EXPECTED_PROJECTS.length) {
+    errors.push(`Expected exactly ${EXPECTED_PROJECTS.length} repositories, found ${repositories.length}`);
+  }
+
+  if (artifactsDirectory) {
+    try {
+      const entries = await readdir(artifactsDirectory, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isFile() && !artifactNames.has(entry.name)) errors.push(`Unlisted artifact file: ${entry.name}`);
+        if (entry.isSymbolicLink()) errors.push(`Unexpected symbolic link in artifact directory: ${entry.name}`);
+        if (entry.isDirectory()) errors.push(`Unexpected directory in artifact directory: ${entry.name}`);
+      }
+    } catch (error) {
+      errors.push(`Could not read artifact directory: ${error.code ?? "read error"}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    schemaVersion: manifest?.schemaVersion ?? null,
+    releaseVersion: manifest?.releaseVersion ?? null,
+    projectCount: seenProjects.size,
+    expectedArtifactCount: EXPECTED_PROJECTS.length * REQUIRED_ARTIFACTS.length,
+    manifestArtifactCount,
+    verifiedArtifactCount,
+    artifactFilesChecked: artifactsDirectory ? verifiedArtifactCount : 0,
+    errors
+  };
+}
