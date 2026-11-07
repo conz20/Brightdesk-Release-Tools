@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  EXPECTED_PROJECTS,
+  REQUIRED_ARTIFACTS,
+  auditReleaseManifest
+} from "../scripts/release-audit-core.mjs";
+
+const SOURCE_COMMIT = "a".repeat(40);
+
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+async function createValidFixture() {
+  const root = await mkdtemp(join(tmpdir(), "brightdesk-release-audit-"));
+  const artifactsDirectory = join(root, "artifacts");
+  await mkdir(artifactsDirectory);
+
+  const repositories = [];
+  for (const project of EXPECTED_PROJECTS) {
+    const artifacts = [];
+    for (const spec of REQUIRED_ARTIFACTS) {
+      const file = `${project.toLowerCase()}-${spec.platform}${spec.extension}`;
+      const content = Buffer.from(`${project}:${spec.platform}:${spec.format}:fixture`);
+      await writeFile(join(artifactsDirectory, file), content);
+      artifacts.push({
+        platform: spec.platform,
+        format: spec.format,
+        file,
+        sizeBytes: content.byteLength,
+        sha256: sha256(content)
+      });
+    }
+    repositories.push({
+      name: project,
+      version: "0.1.0",
+      commit: SOURCE_COMMIT,
+      artifacts
+    });
+  }
+
+  return {
+    root,
+    artifactsDirectory,
+    manifest: {
+      schemaVersion: 1,
+      releaseVersion: "0.1.0",
+      createdAt: "2026-11-07T00:00:00.000Z",
+      repositories
+    }
+  };
+}
+
+async function withFixture(run) {
+  const fixture = await createValidFixture();
+  try {
+    await run(fixture);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+}
+
+test("accepts all ten products plus the Suite with the full expected artifact matrix", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory }) => {
+    const report = await auditReleaseManifest(manifest, { artifactsDirectory });
+
+    assert.equal(report.ok, true, report.errors.join("\n"));
+    assert.equal(report.projectCount, 11);
+    assert.equal(report.expectedArtifactCount, 66);
+    assert.equal(report.verifiedArtifactCount, 66);
+    assert.deepEqual(report.errors, []);
+  });
+});
+
+test("reports missing projects and missing platform artifacts", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory }) => {
+    manifest.repositories = manifest.repositories.filter((item) => item.name !== "Brightdesk-Forms");
+    manifest.repositories[0].artifacts = manifest.repositories[0].artifacts.filter(
+      (item) => !(item.platform === "linux-x64" && item.format === "deb")
+    );
+
+    const report = await auditReleaseManifest(manifest, { artifactsDirectory });
+
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("Brightdesk-Forms")));
+    assert.ok(report.errors.some((message) => message.includes("linux-x64/deb")));
+  });
+});
+
+test("rejects unknown projects, duplicate repositories, invalid source commits and unsupported formats", async () => {
+  await withFixture(async ({ manifest }) => {
+    manifest.repositories[0].commit = "not-a-commit";
+    manifest.repositories[1].name = "Brightdesk-Unknown";
+    manifest.repositories.push({ ...manifest.repositories[2] });
+    manifest.repositories[3].artifacts[0].format = "portable-executable";
+
+    const report = await auditReleaseManifest(manifest);
+
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("commit")));
+    assert.ok(report.errors.some((message) => message.includes("Brightdesk-Unknown")));
+    assert.ok(report.errors.some((message) => message.toLowerCase().includes("duplicate repository")));
+    assert.ok(report.errors.some((message) => message.includes("unsupported artifact")));
+  });
+});
+
+test("detects artifact size and SHA-256 mismatches and unlisted files", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory }) => {
+    const artifact = manifest.repositories[0].artifacts[0];
+    await writeFile(join(artifactsDirectory, artifact.file), "tampered");
+    await writeFile(join(artifactsDirectory, "unlisted-extra.bin"), "extra");
+
+    const report = await auditReleaseManifest(manifest, { artifactsDirectory });
+
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("size mismatch")));
+    assert.ok(report.errors.some((message) => message.includes("SHA-256 mismatch")));
+    assert.ok(report.errors.some((message) => message.includes("unlisted-extra.bin")));
+  });
+});
+
+test("rejects path traversal and symbolic-link artifacts", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory, root }) => {
+    manifest.repositories[0].artifacts[0].file = "../outside.exe";
+    const target = join(root, "outside.pkg");
+    await writeFile(target, "outside");
+    const linkedName = "linked-installer.pkg";
+    await symlink(target, join(artifactsDirectory, linkedName));
+    manifest.repositories[0].artifacts[1].file = linkedName;
+
+    const report = await auditReleaseManifest(manifest, { artifactsDirectory });
+
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("unsafe artifact filename")));
+    assert.ok(report.errors.some((message) => message.includes("symbolic link")));
+  });
+});
