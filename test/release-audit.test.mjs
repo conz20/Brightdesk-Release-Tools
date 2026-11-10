@@ -140,3 +140,29 @@ test("rejects path traversal and symbolic-link artifacts", async () => {
     assert.ok(report.errors.some((message) => message.includes("symbolic link")));
   });
 });
+
+
+test("requires an actual RFC 3339 date-time rather than any Date.parse-compatible string", async () => {
+  await withFixture(async ({ manifest }) => {
+    for (const value of [
+      "November 7, 2026 00:00:00 UTC",
+      "2026-02-30T00:00:00Z",
+      "2026-11-07T25:00:00Z",
+      "2026-11-07T00:00:00"
+    ]) {
+      manifest.createdAt = value;
+      const report = await auditReleaseManifest(manifest);
+      assert.ok(report.errors.some((message) => message.includes("RFC 3339")), value);
+    }
+  });
+});
+
+test("rejects Windows-reserved device names as artifact filenames on every platform", async () => {
+  await withFixture(async ({ manifest }) => {
+    for (const value of ["CON.exe", "nul.dmg", "COM1.zip", "LPT³.deb", "CLOCK$.pkg", "trailing."]) {
+      manifest.repositories[0].artifacts[0].file = value;
+      const report = await auditReleaseManifest(manifest);
+      assert.ok(report.errors.some((message) => message.includes("unsafe artifact filename")), value);
+    }
+  });
+});

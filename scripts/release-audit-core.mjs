@@ -34,10 +34,41 @@ const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
 
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
+
+function isIsoDateTime(value) {
+  if (typeof value !== "string") return false;
+  const match = ISO_DATE_TIME.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const offsetHour = match[9] === undefined ? 0 : Number(match[9]);
+  const offsetMinute = match[10] === undefined ? 0 : Number(match[10]);
+
+  if (year < 1 || month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
+  if (offsetHour > 23 || offsetMinute > 59) return false;
+
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day >= 1 && day <= daysInMonth && Number.isFinite(Date.parse(value));
+}
+
+function isReservedWindowsDeviceName(filename) {
+  const stem = filename.split(".")[0].replace(/[ .]+$/g, "").toUpperCase();
+  return ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$"].includes(stem) ||
+    /^(COM|LPT)([1-9]|[¹²³])$/.test(stem);
+}
+
 function safeFilename(value) {
   return typeof value === "string" && value.length > 0 &&
     value !== "." && value !== ".." && basename(value) === value &&
-    !value.includes("/") && !value.includes("\\") && !value.includes("\0");
+    !value.includes("/") && !value.includes("\\") && !/[<>:"|?*\\u0000-\\u001f]/.test(value) &&
+    !/[. ]$/.test(value) && !isReservedWindowsDeviceName(value);
 }
 
 function isWithinDirectory(directory, filename) {
@@ -98,8 +129,8 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}
   if (typeof manifest?.releaseVersion !== "string" || !SEMVER.test(manifest.releaseVersion)) {
     errors.push("releaseVersion must be a valid semantic version");
   }
-  if (typeof manifest?.createdAt !== "string" || !Number.isFinite(Date.parse(manifest.createdAt))) {
-    errors.push("createdAt must be a valid ISO-compatible date string");
+  if (!isIsoDateTime(manifest?.createdAt)) {
+    errors.push("createdAt must be a valid RFC 3339 date-time with an explicit timezone");
   }
   if (!Array.isArray(manifest?.repositories)) errors.push("repositories must be an array");
 
