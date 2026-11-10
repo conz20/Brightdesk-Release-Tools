@@ -34,6 +34,16 @@ const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
 
+const MANIFEST_KEYS = new Set(["schemaVersion", "releaseVersion", "createdAt", "repositories"]);
+const REPOSITORY_KEYS = new Set(["name", "version", "commit", "artifacts"]);
+const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256"]);
+
+function rejectUnsupportedProperties(value, allowed, label, errors) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) errors.push(`${label} contains unsupported property: ${key}`);
+  }
+}
+
 const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
 
 function isIsoDateTime(value) {
@@ -124,7 +134,11 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}
   let manifestArtifactCount = 0;
   let verifiedArtifactCount = 0;
 
-  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) errors.push("Manifest must be a JSON object");
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    errors.push("Manifest must be a JSON object");
+  } else {
+    rejectUnsupportedProperties(manifest, MANIFEST_KEYS, "Manifest", errors);
+  }
   if (manifest?.schemaVersion !== 1) errors.push("schemaVersion must be 1");
   if (typeof manifest?.releaseVersion !== "string" || !SEMVER.test(manifest.releaseVersion)) {
     errors.push("releaseVersion must be a valid semantic version");
@@ -135,7 +149,12 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}
   if (!Array.isArray(manifest?.repositories)) errors.push("repositories must be an array");
 
   for (const repository of repositories) {
-    const name = repository?.name;
+    if (!repository || typeof repository !== "object" || Array.isArray(repository)) {
+      errors.push("Repository entry must be a JSON object");
+      continue;
+    }
+    rejectUnsupportedProperties(repository, REPOSITORY_KEYS, String(repository.name ?? "Repository"), errors);
+    const name = repository.name;
     if (typeof name !== "string" || !PROJECT_SET.has(name)) {
       errors.push(`Unknown Brightdesk repository: ${String(name)}`);
       continue;
@@ -159,6 +178,11 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}
 
     const seenPairs = new Set();
     for (const artifact of repository.artifacts) {
+      if (!artifact || typeof artifact !== "object" || Array.isArray(artifact)) {
+        errors.push(`${name} artifact entry must be a JSON object`);
+        continue;
+      }
+      rejectUnsupportedProperties(artifact, ARTIFACT_KEYS, `${name} artifact`, errors);
       manifestArtifactCount += 1;
       const pair = `${String(artifact?.platform)}/${String(artifact?.format)}`;
       const specification = ARTIFACT_BY_PAIR.get(pair);
