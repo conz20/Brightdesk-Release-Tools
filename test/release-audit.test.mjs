@@ -166,3 +166,22 @@ test("rejects Windows-reserved device names as artifact filenames on every platf
     }
   });
 });
+
+
+test("rejects undeclared properties at manifest, repository and artifact levels", async () => {
+  await withFixture(async ({ manifest }) => {
+    manifest.unreviewed = true;
+    let report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some((message) => message.includes("Manifest contains unsupported property: unreviewed")));
+
+    delete manifest.unreviewed;
+    manifest.repositories[0].unreviewed = true;
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite contains unsupported property: unreviewed")));
+
+    delete manifest.repositories[0].unreviewed;
+    manifest.repositories[0].artifacts[0].signature = { algorithm: "sha256" };
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite artifact contains unsupported property: signature")));
+  });
+});
