@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { lstat, readdir } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open, readdir } from "node:fs/promises";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 
 export const EXPECTED_PROJECTS = Object.freeze([
@@ -90,7 +90,7 @@ function isWithinDirectory(directory, filename) {
     !isAbsolute(relativePath);
 }
 
-async function verifyArtifactFile(artifact, directory, errors) {
+async function verifyArtifactFile(artifact, directory, errors, openArtifact = open) {
   const path = resolve(directory, artifact.file);
   let metadata;
   try {
@@ -110,15 +110,33 @@ async function verifyArtifactFile(artifact, directory, errors) {
   if (metadata.size !== artifact.sizeBytes) {
     errors.push(`Artifact size mismatch for ${artifact.file}: expected ${artifact.sizeBytes}, found ${metadata.size}`);
   }
+
+  let fileHandle;
   let digest;
   try {
+    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    fileHandle = await openArtifact(path, flags);
+    const openedMetadata = await fileHandle.stat();
+    if (!openedMetadata.isFile() ||
+        openedMetadata.dev !== metadata.dev ||
+        openedMetadata.ino !== metadata.ino ||
+        openedMetadata.size !== metadata.size) {
+      errors.push(`Artifact changed during verification: ${artifact.file}`);
+      return false;
+    }
+
     const hash = createHash("sha256");
-    for await (const chunk of createReadStream(path)) hash.update(chunk);
+    for await (const chunk of fileHandle.createReadStream({ autoClose: false })) hash.update(chunk);
     digest = hash.digest("hex");
   } catch (error) {
     errors.push(`Could not read artifact ${artifact.file}: ${error.code ?? "read error"}`);
     return false;
+  } finally {
+    if (fileHandle) {
+      try { await fileHandle.close(); } catch {}
+    }
   }
+
   if (digest.toLowerCase() !== artifact.sha256.toLowerCase()) {
     errors.push(`Artifact SHA-256 mismatch for ${artifact.file}`);
   }
@@ -126,7 +144,7 @@ async function verifyArtifactFile(artifact, directory, errors) {
 }
 
 /** Read-only manifest and artifact verification. It never signs, uploads, tags or publishes. */
-export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}) {
+export async function auditReleaseManifest(manifest, { artifactsDirectory, openArtifact = open } = {}) {
   const errors = [];
   const seenProjects = new Set();
   const artifactNames = new Set();
@@ -208,7 +226,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory } = {}
 
       if (artifactsDirectory && specification && Number.isSafeInteger(artifact.sizeBytes) && artifact.sizeBytes > 0 &&
           typeof artifact.sha256 === "string" && SHA256.test(artifact.sha256)) {
-        if (await verifyArtifactFile(artifact, artifactsDirectory, errors)) verifiedArtifactCount += 1;
+        if (await verifyArtifactFile(artifact, artifactsDirectory, errors, openArtifact)) verifiedArtifactCount += 1;
       }
     }
 
