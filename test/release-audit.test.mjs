@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, open, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -183,5 +183,35 @@ test("rejects undeclared properties at manifest, repository and artifact levels"
     manifest.repositories[0].artifacts[0].signature = { algorithm: "sha256" };
     report = await auditReleaseManifest(manifest);
     assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite artifact contains unsupported property: signature")));
+  });
+});
+
+
+test("rejects an artifact replaced by a symlink after metadata inspection", async (t) => {
+  if (process.platform === "win32") return t.skip("Symlink replacement is covered on POSIX runners.");
+  await withFixture(async ({ manifest, artifactsDirectory, root }) => {
+    const artifact = manifest.repositories[0].artifacts[0];
+    const artifactPath = join(artifactsDirectory, artifact.file);
+    const outsidePath = join(root, "replacement-outside.bin");
+    await writeFile(outsidePath, "replacement content with a different size");
+    let replaced = false;
+
+    const report = await auditReleaseManifest(manifest, {
+      artifactsDirectory,
+      openArtifact: async (filePath, flags) => {
+        if (filePath === artifactPath && !replaced) {
+          await unlink(filePath);
+          await symlink(outsidePath, filePath);
+          replaced = true;
+        }
+        return open(filePath, flags);
+      }
+    });
+
+    assert.equal(replaced, true);
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) =>
+      message.includes("Could not read artifact") || message.includes("changed during verification")
+    ));
   });
 });
