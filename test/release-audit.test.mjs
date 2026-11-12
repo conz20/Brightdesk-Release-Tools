@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, open, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, open, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -258,3 +258,37 @@ test("CLI reports usage and exits with status 2 when its arguments are missing",
   assert.match(result.stderr, /Usage: npm run audit/);
 });
 
+
+test("accepts valid SemVer identifiers and rejects malformed prerelease/build identifiers", async () => {
+  const schemaPath = fileURLToPath(new URL("../schemas/release-manifest.schema.json", import.meta.url));
+  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const releaseVersionPattern = new RegExp(schema.properties.releaseVersion.pattern);
+  const repositoryVersionPattern = new RegExp(schema.$defs.repository.properties.version.pattern);
+
+  await withFixture(async ({ manifest }) => {
+    const invalidVersions = [
+      "1.2.3-01",
+      "1.2.3-0.01",
+      "1.2.3-alpha..beta",
+      "1.2.3+build..7"
+    ];
+
+    for (const version of invalidVersions) {
+      manifest.releaseVersion = version;
+      const report = await auditReleaseManifest(manifest);
+
+      assert.ok(
+        report.errors.some((message) => message.includes("releaseVersion must be a valid semantic version")),
+        `audit accepted invalid release version: ${version}`
+      );
+      assert.equal(releaseVersionPattern.test(version), false, `schema accepted invalid release version: ${version}`);
+      assert.equal(repositoryVersionPattern.test(version), false, `schema accepted invalid product version: ${version}`);
+    }
+
+    const validVersion = "1.2.3-alpha.1+build.007";
+    manifest.releaseVersion = validVersion;
+    assert.equal(releaseVersionPattern.test(validVersion), true);
+    assert.equal(repositoryVersionPattern.test(validVersion), true);
+    assert.equal((await auditReleaseManifest(manifest)).ok, true);
+  });
+});
