@@ -301,3 +301,33 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
     assert.equal((await auditReleaseManifest(manifest)).ok, true);
   });
 });
+
+test("rejects a symbolic-link artifact directory instead of auditing its target", async (t) => {
+  if (process.platform === "win32") return t.skip("Directory symlink checks are covered on POSIX runners.");
+  await withFixture(async ({ manifest, root, artifactsDirectory }) => {
+    const alias = join(root, "artifacts-link");
+    await symlink(artifactsDirectory, alias, "dir");
+
+    const report = await auditReleaseManifest(manifest, { artifactsDirectory: alias });
+
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("Artifact directory must not be a symbolic link")));
+    assert.equal(report.verifiedArtifactCount, 0);
+  });
+});
+
+test("CLI rejects a symbolic-link manifest before reading it", async (t) => {
+  if (process.platform === "win32") return t.skip("File symlink checks are covered on POSIX runners.");
+  await withFixture(async ({ manifest, root, artifactsDirectory }) => {
+    const actualManifestPath = join(root, "actual-release-manifest.json");
+    const manifestPath = join(root, "release-manifest.json");
+    await writeFile(actualManifestPath, JSON.stringify(manifest, null, 2));
+    await symlink(actualManifestPath, manifestPath, "file");
+
+    const cliPath = fileURLToPath(new URL("../scripts/release-audit.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [cliPath, manifestPath, artifactsDirectory], { encoding: "utf8" });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /manifest file must not be a symbolic link/i);
+  });
+});
