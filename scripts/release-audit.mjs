@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { auditReleaseManifest } from "./release-audit-core.mjs";
 
@@ -13,6 +13,13 @@ if (!manifestArgument || !artifactsArgument) {
   try {
     const manifestPath = resolve(manifestArgument);
     const artifactsDirectory = resolve(artifactsArgument);
+    const manifestMetadata = await lstat(manifestPath);
+    if (manifestMetadata.isSymbolicLink()) {
+      throw new Error("Manifest file must not be a symbolic link.");
+    }
+    if (!manifestMetadata.isFile()) {
+      throw new Error("Manifest path must be a regular file.");
+    }
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     const report = await auditReleaseManifest(manifest, { artifactsDirectory });
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
