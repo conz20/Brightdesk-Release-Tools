@@ -146,6 +146,22 @@ async function verifyArtifactFile(artifact, directory, errors, openArtifact = op
 /** Read-only manifest and artifact verification. It never signs, uploads, tags or publishes. */
 export async function auditReleaseManifest(manifest, { artifactsDirectory, openArtifact = open } = {}) {
   const errors = [];
+  let artifactDirectorySafe = false;
+  if (artifactsDirectory) {
+    try {
+      const metadata = await lstat(artifactsDirectory);
+      if (metadata.isSymbolicLink()) {
+        errors.push("Artifact directory must not be a symbolic link");
+      } else if (!metadata.isDirectory()) {
+        errors.push("Artifact path is not a directory");
+      } else {
+        artifactDirectorySafe = true;
+      }
+    } catch (error) {
+      errors.push(`Could not read artifact directory: ${error.code ?? "read error"}`);
+    }
+  }
+
   const seenProjects = new Set();
   const artifactNames = new Set();
   const repositories = Array.isArray(manifest?.repositories) ? manifest.repositories : [];
@@ -224,7 +240,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
         errors.push(`${name} ${pair} sha256 must be a 64-character hexadecimal digest`);
       }
 
-      if (artifactsDirectory && specification && Number.isSafeInteger(artifact.sizeBytes) && artifact.sizeBytes > 0 &&
+      if (artifactDirectorySafe && specification && Number.isSafeInteger(artifact.sizeBytes) && artifact.sizeBytes > 0 &&
           typeof artifact.sha256 === "string" && SHA256.test(artifact.sha256)) {
         if (await verifyArtifactFile(artifact, artifactsDirectory, errors, openArtifact)) verifiedArtifactCount += 1;
       }
@@ -243,7 +259,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
     errors.push(`Expected exactly ${EXPECTED_PROJECTS.length} repositories, found ${repositories.length}`);
   }
 
-  if (artifactsDirectory) {
+  if (artifactDirectorySafe) {
     try {
       const entries = await readdir(artifactsDirectory, { withFileTypes: true });
       for (const entry of entries) {
@@ -264,7 +280,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
     expectedArtifactCount: EXPECTED_PROJECTS.length * REQUIRED_ARTIFACTS.length,
     manifestArtifactCount,
     verifiedArtifactCount,
-    artifactFilesChecked: artifactsDirectory ? verifiedArtifactCount : 0,
+    artifactFilesChecked: artifactDirectorySafe ? verifiedArtifactCount : 0,
     errors
   };
 }
