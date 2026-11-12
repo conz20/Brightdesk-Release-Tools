@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, open, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   EXPECTED_PROJECTS,
   REQUIRED_ARTIFACTS,
@@ -215,3 +217,44 @@ test("rejects an artifact replaced by a symlink after metadata inspection", asyn
     ));
   });
 });
+
+test("CLI prints a machine-readable success report for a complete release bundle", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory, root }) => {
+    const manifestPath = join(root, "release-manifest.json");
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+    const cliPath = fileURLToPath(new URL("../scripts/release-audit.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [cliPath, manifestPath, artifactsDirectory], { encoding: "utf8" });
+
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.ok, true);
+    assert.equal(report.projectCount, 11);
+    assert.equal(report.verifiedArtifactCount, 66);
+  });
+});
+
+test("CLI exits non-zero and prints a failure report when a release artifact is tampered", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory, root }) => {
+    const manifestPath = join(root, "release-manifest.json");
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+    const artifact = manifest.repositories[0].artifacts[0];
+    await writeFile(join(artifactsDirectory, artifact.file), "tampered release file");
+    const cliPath = fileURLToPath(new URL("../scripts/release-audit.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [cliPath, manifestPath, artifactsDirectory], { encoding: "utf8" });
+
+    assert.equal(result.status, 1);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.ok, false);
+    assert.ok(report.errors.some((message) => message.includes("size mismatch")));
+    assert.ok(report.errors.some((message) => message.includes("SHA-256 mismatch")));
+  });
+});
+
+test("CLI reports usage and exits with status 2 when its arguments are missing", () => {
+  const cliPath = fileURLToPath(new URL("../scripts/release-audit.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [cliPath], { encoding: "utf8" });
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Usage: npm run audit/);
+});
+
