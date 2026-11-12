@@ -2,7 +2,7 @@
 
 Read-only release manifest and installer-artifact verification for Brightdesk Office Suite and its ten products.
 
-> **Current status:** First verification component implemented on a feature branch. It has local test coverage; current-head CI on the existing private macOS ARM64 runner is still required before this component is accepted for use by a release workflow.
+> **Current status:** The first read-only release-manifest and artifact-audit component is implemented on a review branch. It is not yet integrated into the Suite or any product release workflow. Only exact-head CI and an explicitly reviewed consumer integration can establish adoption.
 
 ## Scope
 
@@ -59,6 +59,8 @@ npm run audit -- ./release-manifest.json ./artifacts
 ```
 
 The command prints a JSON report. It exits with code `0` only when the manifest is complete and every listed file matches its declared size and SHA-256 digest. Invalid or incomplete input exits non-zero.
+
+The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe-path and race-condition handling. They do not verify real Brightdesk installers or certify any release bundle.
 
 ## Verification workflow
 
