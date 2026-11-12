@@ -275,7 +275,7 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
 
     for (const version of invalidVersions) {
       manifest.releaseVersion = version;
-      const report = await auditReleaseManifest(manifest);
+      let report = await auditReleaseManifest(manifest);
 
       assert.ok(
         report.errors.some((message) => message.includes("releaseVersion must be a valid semantic version")),
@@ -283,10 +283,19 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
       );
       assert.equal(releaseVersionPattern.test(version), false, `schema accepted invalid release version: ${version}`);
       assert.equal(repositoryVersionPattern.test(version), false, `schema accepted invalid product version: ${version}`);
+
+      manifest.releaseVersion = "0.1.0";
+      manifest.repositories[0].version = version;
+      report = await auditReleaseManifest(manifest);
+      assert.ok(
+        report.errors.some((message) => message.includes("Brightdesk-suite version must be a valid semantic version")),
+        `audit accepted invalid repository version: ${version}`
+      );
     }
 
     const validVersion = "1.2.3-alpha.1+build.007";
     manifest.releaseVersion = validVersion;
+    manifest.repositories[0].version = validVersion;
     assert.equal(releaseVersionPattern.test(validVersion), true);
     assert.equal(repositoryVersionPattern.test(validVersion), true);
     assert.equal((await auditReleaseManifest(manifest)).ok, true);
