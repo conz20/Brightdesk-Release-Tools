@@ -5,26 +5,43 @@
   "description": "Read-only release evidence for Brightdesk Office Suite and its ten products.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "releaseVersion", "createdAt", "repositories"],
+  "required": [
+    "schemaVersion",
+    "releaseVersion",
+    "createdAt",
+    "repositories"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": {
+      "const": 1
+    },
     "releaseVersion": {
       "type": "string",
       "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
     },
-    "createdAt": { "type": "string", "format": "date-time" },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
     "repositories": {
       "type": "array",
       "minItems": 11,
       "maxItems": 11,
-      "items": { "$ref": "#/$defs/repository" }
+      "items": {
+        "$ref": "#/$defs/repository"
+      }
     }
   },
   "$defs": {
     "repository": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "commit", "artifacts"],
+      "required": [
+        "name",
+        "version",
+        "commit",
+        "artifacts"
+      ],
       "properties": {
         "name": {
           "enum": [
@@ -45,25 +62,61 @@
           "type": "string",
           "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$"
         },
-        "commit": { "type": "string", "pattern": "^[a-fA-F0-9]{40}$" },
+        "commit": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{40}$"
+        },
         "artifacts": {
           "type": "array",
           "minItems": 6,
           "maxItems": 6,
-          "items": { "$ref": "#/$defs/artifact" }
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
         }
       }
     },
     "artifact": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["platform", "format", "file", "sizeBytes", "sha256"],
+      "required": [
+        "platform",
+        "format",
+        "file",
+        "sizeBytes",
+        "sha256"
+      ],
       "properties": {
-        "platform": { "enum": ["windows-x64", "macos-universal", "linux-x64"] },
-        "format": { "enum": ["nsis", "dmg", "pkg", "zip", "appimage", "deb"] },
-        "file": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
-        "sizeBytes": { "type": "integer", "minimum": 1 },
-        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+        "platform": {
+          "enum": [
+            "windows-x64",
+            "macos-universal",
+            "linux-x64"
+          ]
+        },
+        "format": {
+          "enum": [
+            "nsis",
+            "dmg",
+            "pkg",
+            "zip",
+            "appimage",
+            "deb"
+          ]
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!\\.{1,2}$)(?!.*[. ]$)(?![cC][oO][nN][ .]*(?:\\.|$))(?![pP][rR][nN][ .]*(?:\\.|$))(?![aA][uU][xX][ .]*(?:\\.|$))(?![nN][uU][lL][ .]*(?:\\.|$))(?![cC][oO][nN][iI][nN]\\$[ .]*(?:\\.|$))(?![cC][oO][nN][oO][uU][tT]\\$[ .]*(?:\\.|$))(?![cC][lL][oO][cC][kK]\\$[ .]*(?:\\.|$))(?![cC][oO][mM](?:[1-9]|[¹²³])[ .]*(?:\\.|$))(?![lL][pP][tT](?:[1-9]|[¹²³])[ .]*(?:\\.|$))[^/\\\\<>:\"|?*\\u0000-\\u001f]+$"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
       }
     }
   }
