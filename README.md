@@ -16,7 +16,8 @@ The release portfolio is the Suite plus exactly ten products: Pages, Sheets, Dec
 - Platform/format and filename-extension checks.
 - SHA-256 and byte-size verification using streaming file reads.
 - Missing, unexpected and duplicate project/artifact detection.
-- Path-traversal, unsafe filename and symbolic-link rejection.
+- Path-traversal and unsafe-filename rejection.
+- Symbolic-link rejection for the release manifest, artifact-directory root and individual artifact files, including a no-follow open check to guard against artifact replacement during verification.
 - JSON audit report with errors and verified-artifact counts.
 - Read-only CLI: it does not build, sign, notarize, upload, publish, tag or promote artifacts.
 
@@ -48,19 +49,19 @@ Requires the pinned Node.js version `24.22.2`.
 
 Run tests:
 
-```sh
+~~~sh
 npm test
-```
+~~~
 
 Audit a release manifest against a directory containing only its release artifacts:
 
-```sh
+~~~sh
 npm run audit -- ./release-manifest.json ./artifacts
-```
+~~~
 
 The command prints a JSON report. It exits with code `0` only when the manifest is complete and every listed file matches its declared size and SHA-256 digest. Invalid or incomplete input exits non-zero.
 
-The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe-path and race-condition handling. They do not verify real Brightdesk installers or certify any release bundle.
+The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe paths, symlink-root rejection and race-condition handling. They do not verify real Brightdesk installers or certify any release bundle.
 
 ## Verification workflow
 
