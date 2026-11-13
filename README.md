@@ -18,6 +18,7 @@ The release portfolio is the Suite plus exactly ten products: Pages, Sheets, Dec
 - Missing, unexpected and duplicate project/artifact detection.
 - Path-traversal and portable filename rejection in both the JSON Schema and runtime auditor, including Windows-reserved device names, invalid filename characters and trailing spaces or dots.
 - Symbolic-link rejection for the release manifest, artifact-directory root and individual artifact files, including a no-follow open check to guard against artifact replacement during verification.
+- Reject unexpected non-regular filesystem entries (such as Unix-domain sockets) in the artifact directory, as well as unexpected directories.
 - JSON audit report with errors and verified-artifact counts.
 - Read-only CLI: it does not build, sign, notarize, upload, publish, tag or promote artifacts.
 
@@ -61,7 +62,7 @@ npm run audit -- ./release-manifest.json ./artifacts
 
 The command prints a JSON report. It exits with code `0` only when the manifest is complete and every listed file matches its declared size and SHA-256 digest. Invalid or incomplete input exits non-zero.
 
-The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe paths, symlink-root rejection and race-condition handling. They do not verify real Brightdesk installers or certify any release bundle.
+The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe paths, symlink-root rejection, race-condition handling and unexpected non-regular directory entries. They do not verify real Brightdesk installers or certify any release bundle.
 
 ## Verification workflow
 
