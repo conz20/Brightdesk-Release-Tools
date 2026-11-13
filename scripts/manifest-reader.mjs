@@ -1,6 +1,8 @@
 import { constants as fsConstants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 
+const MAX_MANIFEST_BYTES = 256 * 1024;
+
 /**
  * Read and parse a regular JSON manifest without following a path swapped
  * for a symlink between the initial metadata check and opening the file.
@@ -16,6 +18,9 @@ export async function readManifestFile(path, { openManifest = open } = {}) {
   if (!metadata.isFile()) {
     throw new Error("Manifest path must be a regular file.");
   }
+  if (metadata.size > MAX_MANIFEST_BYTES) {
+    throw new Error("Release manifest must be no larger than 256 KiB.");
+  }
 
   let fileHandle;
   try {
@@ -24,6 +29,7 @@ export async function readManifestFile(path, { openManifest = open } = {}) {
 
     const openedMetadata = await fileHandle.stat();
     if (!openedMetadata.isFile() ||
+        openedMetadata.size > MAX_MANIFEST_BYTES ||
         openedMetadata.dev !== metadata.dev ||
         openedMetadata.ino !== metadata.ino ||
         openedMetadata.size !== metadata.size) {
