@@ -16,7 +16,7 @@ The release portfolio is the Suite plus exactly ten products: Pages, Sheets, Dec
 - Platform/format and filename-extension checks.
 - SHA-256 and byte-size verification using streaming file reads.
 - Missing, unexpected and duplicate project/artifact detection.
-- Path-traversal and unsafe-filename rejection.
+- Path-traversal and portable filename rejection in both the JSON Schema and runtime auditor, including Windows-reserved device names, invalid filename characters and trailing spaces or dots.
 - Symbolic-link rejection for the release manifest, artifact-directory root and individual artifact files, including a no-follow open check to guard against artifact replacement during verification.
 - JSON audit report with errors and verified-artifact counts.
 - Read-only CLI: it does not build, sign, notarize, upload, publish, tag or promote artifacts.
