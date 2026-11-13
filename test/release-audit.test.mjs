@@ -331,3 +331,31 @@ test("CLI rejects a symbolic-link manifest before reading it", async (t) => {
     assert.match(result.stderr, /manifest file must not be a symbolic link/i);
   });
 });
+
+test("release manifest filename schema rejects names the auditor considers unsafe", async () => {
+  const schemaPath = fileURLToPath(new URL("../schemas/release-manifest.schema.json", import.meta.url));
+  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const filenamePattern = new RegExp(schema.$defs.artifact.properties.file.pattern);
+  const invalidFilenames = [
+    "CON.exe",
+    "nul.dmg",
+    "COM1.zip",
+    "LPT³.deb",
+    "CLOCK$.pkg",
+    "trailing.",
+    "trailing ",
+    "bad:name.exe",
+    "bad|name.exe",
+    "bad?name.exe",
+    "nested/file.exe",
+    "nested\\\\file.exe"
+  ];
+
+  for (const filename of invalidFilenames) {
+    assert.equal(filenamePattern.test(filename), false, `schema accepted unsafe filename: ${filename}`);
+  }
+
+  for (const filename of ["Brightdesk-suite-setup.exe", "Brightdesk Suite setup.exe"]) {
+    assert.equal(filenamePattern.test(filename), true, `schema rejected safe filename: ${filename}`);
+  }
+});
