@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:net";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   EXPECTED_PROJECTS,
@@ -20,7 +19,7 @@ test("rejects unexpected non-regular entries in the artifact directory", async (
     return t.skip("Unix-domain socket entries are covered on POSIX runners.");
   }
 
-  const root = await mkdtemp(join(tmpdir(), "brightdesk-release-special-entry-"));
+  const root = await mkdtemp("/tmp/bd-");
   const artifactsDirectory = join(root, "artifacts");
   await mkdir(artifactsDirectory);
   const server = createServer();
