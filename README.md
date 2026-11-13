@@ -19,6 +19,7 @@ The release portfolio is the Suite plus exactly ten products: Pages, Sheets, Dec
 - Path-traversal and portable filename rejection in both the JSON Schema and runtime auditor, including Windows-reserved device names, invalid filename characters and trailing spaces or dots.
 - Symbolic-link rejection for the release manifest, artifact-directory root and individual artifact files, including a no-follow open check to guard against artifact replacement during verification.
 - Manifest reads use `O_NOFOLLOW` where supported and compare the opened file's device, inode, type and size with the initial metadata before parsing, closing the manifest symlink-replacement window.
+- Release manifests are capped at 256 KiB and rejected before JSON parsing if the initial or opened file exceeds that limit.
 - Reject unexpected non-regular filesystem entries (such as Unix-domain sockets) in the artifact directory, as well as unexpected directories.
 - JSON audit report with errors and verified-artifact counts.
 - Read-only CLI: it does not build, sign, notarize, upload, publish, tag or promote artifacts.
