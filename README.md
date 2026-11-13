@@ -79,3 +79,25 @@ The regression tests use synthetic fixture artifacts to exercise completeness, c
 - Native installer verification on Windows, macOS and Linux and at least one real consumer integration remain outstanding.
 
 Keep this repository private. Use reviewed feature branches and pull requests, preserve product source and user data, and do not publish or promote artifacts without explicit owner approval.
+
+## Understanding the audit result
+
+The command writes its JSON report to standard output. Diagnostic messages are written to standard error. The process exit codes are:
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The manifest passed validation and every listed artifact matched its declared size and SHA-256 digest. |
+| `1` | The audit ran but found invalid or incomplete input, or could not safely read the manifest or artifact directory. |
+| `2` | The command was called without both required path arguments. |
+
+The report includes:
+
+- `ok`: whether the complete audit passed.
+- `projectCount`: number of distinct recognised repositories found.
+- `expectedArtifactCount`: always 66 for the defined Suite-plus-ten portfolio.
+- `manifestArtifactCount`: number of artifact entries supplied by the manifest.
+- `verifiedArtifactCount` and `artifactFilesChecked`: files whose size and SHA-256 digest were successfully verified.
+- `errors`: actionable validation and filesystem findings.
+
+A successful audit means only that the supplied manifest and files satisfy this repository's read-only audit contract. It does not establish that an installer launches, installs, upgrades, repairs or uninstalls correctly, nor that its signature is valid. Keep the JSON report with the release evidence and review every error before treating a bundle as eligible for further release checks.
+
