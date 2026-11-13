@@ -147,7 +147,9 @@ async function verifyArtifactFile(artifact, directory, errors, openArtifact = op
 export async function auditReleaseManifest(manifest, { artifactsDirectory, openArtifact = open } = {}) {
   const errors = [];
   let artifactDirectorySafe = false;
-  if (artifactsDirectory) {
+  if (typeof artifactsDirectory !== "string" || artifactsDirectory.length === 0) {
+    errors.push("Artifact directory is required for file verification");
+  } else {
     try {
       const metadata = await lstat(artifactsDirectory);
       if (metadata.isSymbolicLink()) {
