@@ -263,9 +263,15 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
     try {
       const entries = await readdir(artifactsDirectory, { withFileTypes: true });
       for (const entry of entries) {
-        if (entry.isFile() && !artifactNames.has(entry.name)) errors.push(`Unlisted artifact file: ${entry.name}`);
-        if (entry.isSymbolicLink()) errors.push(`Unexpected symbolic link in artifact directory: ${entry.name}`);
-        if (entry.isDirectory()) errors.push(`Unexpected directory in artifact directory: ${entry.name}`);
+        if (entry.isSymbolicLink()) {
+          errors.push(`Unexpected symbolic link in artifact directory: ${entry.name}`);
+        } else if (entry.isDirectory()) {
+          errors.push(`Unexpected directory in artifact directory: ${entry.name}`);
+        } else if (entry.isFile()) {
+          if (!artifactNames.has(entry.name)) errors.push(`Unlisted artifact file: ${entry.name}`);
+        } else {
+          errors.push(`Unexpected non-regular entry in artifact directory: ${entry.name}`);
+        }
       }
     } catch (error) {
       errors.push(`Could not read artifact directory: ${error.code ?? "read error"}`);
