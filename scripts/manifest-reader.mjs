@@ -2,7 +2,8 @@ import { constants as fsConstants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 
 /**
- * Read and parse a regular JSON manifest.
+ * Read and parse a regular JSON manifest without following a path swapped
+ * for a symlink between the initial metadata check and opening the file.
  *
  * The injectable opener keeps the filesystem boundary testable without
  * requiring a real race between lstat() and open().
@@ -18,7 +19,17 @@ export async function readManifestFile(path, { openManifest = open } = {}) {
 
   let fileHandle;
   try {
-    fileHandle = await openManifest(path, fsConstants.O_RDONLY);
+    const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    fileHandle = await openManifest(path, flags);
+
+    const openedMetadata = await fileHandle.stat();
+    if (!openedMetadata.isFile() ||
+        openedMetadata.dev !== metadata.dev ||
+        openedMetadata.ino !== metadata.ino ||
+        openedMetadata.size !== metadata.size) {
+      throw new Error("Manifest changed during verification.");
+    }
+
     return JSON.parse(await fileHandle.readFile({ encoding: "utf8" }));
   } finally {
     if (fileHandle) await fileHandle.close();
