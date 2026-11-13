@@ -1,0 +1,45 @@
+name: Brightdesk Release Tools CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brightdesk-release-tools-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.actor == github.repository_owner
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24.22.2
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24.22.2"
+          package-manager-cache: false
+
+      - name: Verify Node.js version
+        run: test "$(node --version)" = "v24.22.2"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check scripts/release-audit-core.mjs
+          node --check scripts/release-audit.mjs
+
+      - name: Validate manifest schema JSON
+        run: node -e 'JSON.parse(require("node:fs").readFileSync("schemas/release-manifest.schema.json", "utf8"))'
+
+      - name: Run release audit tests
+        run: npm test
