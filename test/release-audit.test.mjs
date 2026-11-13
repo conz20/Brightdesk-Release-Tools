@@ -275,7 +275,7 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
   const releaseVersionPattern = new RegExp(schema.properties.releaseVersion.pattern);
   const repositoryVersionPattern = new RegExp(schema.$defs.repository.properties.version.pattern);
 
-  await withFixture(async ({ manifest }) => {
+  await withFixture(async ({ manifest, artifactsDirectory }) => {
     const invalidVersions = [
       "1.2.3-01",
       "1.2.3-0.01",
@@ -308,7 +308,7 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
     manifest.repositories[0].version = validVersion;
     assert.equal(releaseVersionPattern.test(validVersion), true);
     assert.equal(repositoryVersionPattern.test(validVersion), true);
-    assert.equal((await auditReleaseManifest(manifest)).ok, true);
+    assert.equal((await auditReleaseManifest(manifest, { artifactsDirectory })).ok, true);
   });
 });
 
