@@ -79,6 +79,16 @@ test("accepts all ten products plus the Suite with the full expected artifact ma
   });
 });
 
+test("does not report success when the artifact directory is omitted", async () => {
+  await withFixture(async ({ manifest }) => {
+    const report = await auditReleaseManifest(manifest);
+
+    assert.equal(report.ok, false);
+    assert.equal(report.verifiedArtifactCount, 0);
+    assert.ok(report.errors.some(message => message.includes("Artifact directory is required for file verification")));
+  });
+});
+
 test("reports missing projects and missing platform artifacts", async () => {
   await withFixture(async ({ manifest, artifactsDirectory }) => {
     manifest.repositories = manifest.repositories.filter((item) => item.name !== "Brightdesk-Forms");
