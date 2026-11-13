@@ -1,104 +1,165 @@
 # Brightdesk Release Tools
 
-Read-only release manifest and installer-artifact verification for Brightdesk Office Suite and its ten products.
+Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Current status:** The first read-only release-manifest and artifact-audit component is implemented on a review branch. It is not yet integrated into the Suite or any product release workflow. Only exact-head CI and an explicitly reviewed consumer integration can establish adoption.
+> **Current status — 13 November 2026:** The release-manifest schema, audit engine, CLI, security checks, regression tests and CI workflow have been merged into `main` through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1). Merge commit: [`5d713aa2796097255232edf88f58224dd2241e0c`](https://github.com/conz20/Brightdesk-Release-Tools/commit/5d713aa2796097255232edf88f58224dd2241e0c). The exact implementation branch passed [CI run #43414630736](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43414630736): **23 tests passed, 0 failed, 0 skipped**, on Node.js 24.22.2 using the private macOS ARM64 runner. The push workflow for the merge commit was running at the latest check. See [live GitHub Actions results](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for the latest `main` commit; this README update also triggers a fresh run.
 
-## Scope
+## Customer product scope
 
-The release portfolio is the Suite plus exactly ten products: Pages, Sheets, Decks, Notes, Database, Forms, Lists, Planner, To Do and Workspace. The Suite is not an eleventh product.
+The approved customer product lineup is exactly:
 
-## Implemented in this initial increment
+1. Pages
+2. Sheets
+3. Decks
+4. Notes
+5. Database
+6. Forms
+7. Lists
+8. Planner
+9. To Do
+10. Workspace
 
-- Versioned JSON Schema for release manifest v1.
-- Exact 11-repository inventory and six required artifact formats per repository (66 expected artifacts for a complete portfolio release).
-- Semantic-version and Git commit SHA checks.
-- Platform/format and filename-extension checks.
-- SHA-256 and byte-size verification using streaming file reads.
-- Missing, unexpected and duplicate project/artifact detection.
-- Path-traversal and portable filename rejection in both the JSON Schema and runtime auditor, including Windows-reserved device names, invalid filename characters and trailing spaces or dots.
-- Symbolic-link rejection for the release manifest, artifact-directory root and individual artifact files, including a no-follow open check to guard against artifact replacement during verification.
-- Manifest reads use `O_NOFOLLOW` where supported and compare the opened file's device, inode, type and size with the initial metadata before parsing, closing the manifest symlink-replacement window.
-- Release manifests are capped at 256 KiB and rejected before JSON parsing if the initial or opened file exceeds that limit.
-- Reject unexpected non-regular filesystem entries (such as Unix-domain sockets) in the artifact directory, as well as unexpected directories.
-- JSON audit report with errors and verified-artifact counts.
-- Read-only CLI: it does not build, sign, notarize, upload, publish, tag or promote artifacts.
+Brightdesk Suite coordinates those ten products and owns the suite release. The release audit covers **11 repositories total**: the Suite plus the ten products. Product source, product versions and product-specific release decisions remain in their owning repositories.
 
-## Artifact matrix
+## What is implemented
 
-| Platform | Formats |
-|---|---|
-| Windows x64 | NSIS installer (`.exe`) |
-| macOS universal | DMG (`.dmg`), package installer (`.pkg`), ZIP (`.zip`) |
-| Linux x64 | AppImage (`.AppImage`), Debian package (`.deb`) |
+The current implementation provides:
 
-A complete manifest contains one artifact for every format above for each of the 11 repositories. The audit verifies the files supplied to it; it does not prove that an installer installs or runs correctly.
+- Release manifest v1 JSON Schema at `schemas/release-manifest.schema.json`.
+- An exact 11-repository inventory and six required artifact formats per repository: **66 expected artifacts** for a complete portfolio release.
+- Semantic Versioning validation for release and product versions, including strict prerelease/build identifier rules.
+- Validation of source commit SHA shape (40 hexadecimal characters) and RFC 3339 timestamps with an explicit timezone.
+- Platform/format pairing, filename-extension checks, portable filename restrictions and Windows-reserved device-name rejection.
+- Streaming SHA-256 and byte-size verification for every supplied artifact.
+- Detection of missing, unexpected and duplicate repositories and artifacts.
+- Safe manifest reading with a 256 KiB size limit, symbolic-link rejection, `O_NOFOLLOW` where supported, and checks that the opened file remains the same regular file inspected before parsing.
+- Artifact-directory root checks; rejection of symbolic links, directories and other non-regular entries; and no-follow file opens with device/inode/type/size checks to detect replacement during verification.
+- Machine-readable JSON output with project, artifact and verification counts plus actionable errors.
+- A read-only command-line audit. It does not create or modify release artifacts, build installers, sign, notarise, upload, tag, publish, deploy or promote releases.
 
-## Manifest shape
+## Required artifact matrix
+
+A complete manifest records these six formats for each of the 11 repositories:
+
+| Platform | Required format | File extension |
+|---|---|---|
+| Windows x64 | NSIS installer | `.exe` |
+| macOS universal | Disk image | `.dmg` |
+| macOS universal | Package installer | `.pkg` |
+| macOS universal | ZIP archive | `.zip` |
+| Linux x64 | AppImage | `.AppImage` |
+| Linux x64 | Debian package | `.deb` |
+
+The audit checks the manifest and files supplied to it. The expected matrix does not prove that all 66 real installer files have been built, signed, installed or tested.
+
+## Manifest structure
 
 The canonical schema is `schemas/release-manifest.schema.json`.
 
-Each manifest contains:
+A version-1 manifest contains:
 
-- `schemaVersion`: currently `1`.
-- `releaseVersion`: the Suite release version.
-- `createdAt`: an ISO-compatible timestamp.
-- `repositories`: one entry for the Suite and each of the ten products, with its own version, exact 40-character source commit SHA and artifact list.
-- Each artifact records its platform, format, filename, byte size and SHA-256 digest.
+- `schemaVersion`: `1`.
+- `releaseVersion`: the Suite release version, using valid SemVer.
+- `createdAt`: a real RFC 3339 date-time with an explicit timezone.
+- `repositories`: exactly one entry for the Suite and each of the ten approved products.
+- Each repository entry contains its name, own version, exact 40-character source commit SHA and artifact records.
+- Each artifact record contains its platform, format, safe filename, positive byte size and SHA-256 digest.
 
-## Commands
+The runtime auditor performs its own validation; a manifest passing JSON parsing alone is not sufficient.
 
-Requires the pinned Node.js version `24.22.2`.
+## Install and run
 
-Run tests:
+Use **Node.js 24.22.2**. The package is private and is not published to npm.
 
-~~~sh
+From the repository root:
+
+```sh
 npm test
-~~~
+```
 
-Audit a release manifest against a directory containing only its release artifacts:
+Audit a manifest against a directory containing only the release artifacts:
 
-~~~sh
+```sh
 npm run audit -- ./release-manifest.json ./artifacts
-~~~
+```
 
-The command prints a JSON report. It exits with code `0` only when the manifest is complete and every listed file matches its declared size and SHA-256 digest. Invalid or incomplete input exits non-zero.
+The command writes its JSON report to standard output and diagnostic messages to standard error.
 
-The regression tests use synthetic fixture artifacts to exercise completeness, checksum mismatch, unsafe paths, symlink-root rejection, race-condition handling and unexpected non-regular directory entries. They do not verify real Brightdesk installers or certify any release bundle.
-
-## Verification workflow
-
-`.github/workflows/ci.yml` runs syntax checks, schema JSON parsing and tests on the existing private macOS ARM64 self-hosted runner using Node.js `24.22.2`. It does not invoke a GitHub-hosted runner or any publishing workflow.
-
-## Boundaries and remaining work
-
-- Product source, product versions and product-specific release decisions remain in their owning repositories.
-- Existing Suite and product release workflows remain authoritative until a reviewed consumer integration is merged.
-- All AI models, prompts, provider adapters, agents and orchestration remain in private Brightdesk-AI; this repository has no AI runtime dependency.
-- This increment does not compare manifest versions against remote repository manifests, build installers, validate digital signatures, test installation/upgrade/uninstall, or publish releases.
-- No release tag, signature or public artifact is created by this tooling.
-- Native installer verification on Windows, macOS and Linux and at least one real consumer integration remain outstanding.
-
-Keep this repository private. Use reviewed feature branches and pull requests, preserve product source and user data, and do not publish or promote artifacts without explicit owner approval.
-
-## Understanding the audit result
-
-The command writes its JSON report to standard output. Diagnostic messages are written to standard error. The process exit codes are:
+### Exit codes
 
 | Exit code | Meaning |
 |---|---|
-| `0` | The manifest passed validation and every listed artifact matched its declared size and SHA-256 digest. |
-| `1` | The audit ran but found invalid or incomplete input, or could not safely read the manifest or artifact directory. |
+| `0` | The manifest is complete and all listed artifact files passed the size and SHA-256 checks. |
+| `1` | Invalid or incomplete input, or the manifest/artifact directory could not be read safely. |
 | `2` | The command was called without both required path arguments. |
 
-The report includes:
+### Audit report fields
 
 - `ok`: whether the complete audit passed.
 - `projectCount`: number of distinct recognised repositories found.
-- `expectedArtifactCount`: always 66 for the defined Suite-plus-ten portfolio.
-- `manifestArtifactCount`: number of artifact entries supplied by the manifest.
-- `verifiedArtifactCount` and `artifactFilesChecked`: files whose size and SHA-256 digest were successfully verified.
-- `errors`: actionable validation and filesystem findings.
+- `expectedArtifactCount`: always 66 for the Suite-plus-ten portfolio.
+- `manifestArtifactCount`: number of artifact entries in the manifest.
+- `verifiedArtifactCount` and `artifactFilesChecked`: files whose size and SHA-256 digest were verified.
+- `errors`: validation and filesystem findings.
 
-A successful audit means only that the supplied manifest and files satisfy this repository's read-only audit contract. It does not establish that an installer launches, installs, upgrades, repairs or uninstalls correctly, nor that its signature is valid. Keep the JSON report with the release evidence and review every error before treating a bundle as eligible for further release checks.
+A successful report confirms only that the supplied manifest and files satisfy this repository's read-only audit contract. It does not certify an installer or a release.
 
+## CI and verification
+
+[CI workflow](.github/workflows/ci.yml) runs on the existing private `self-hosted, macOS, ARM64` runner. It:
+
+- Verifies Node.js is exactly `24.22.2`.
+- Checks JavaScript syntax.
+- Parses the release-manifest schema JSON.
+- Runs the automated test suite with `npm test`.
+
+The workflow uses read-only `contents: read` permissions, immutable third-party action pins and checkout without persisted credentials. It does not use paid GitHub-hosted runners or add publishing steps.
+
+### Latest recorded evidence
+
+[Run #43414630736](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43414630736) passed on the exact implementation PR head `9b3ec4f8f67d801e065a7e26971b8e99ac3e2b14`:
+
+- Node.js 24.22.2 check: passed.
+- JavaScript syntax checks: passed.
+- Schema JSON parsing: passed.
+- Release-audit automated suite: **23 passed, 0 failed, 0 skipped**.
+- Workflow cleanup steps: passed.
+
+This is exact-head evidence for the merged implementation branch, not a claim that a later README commit has already passed CI. Check the live Actions page for the current `main` SHA and result.
+
+The tests use synthetic fixture artifacts. They prove the audit logic against those fixtures; they do **not** mean that a real Brightdesk installer bundle has been audited.
+
+## Boundaries and work still required
+
+This first increment is a verification tool, not a complete release pipeline.
+
+It does not:
+
+- Compare manifest versions or commit SHAs against live remote repositories.
+- Build, sign or notarise installers.
+- Verify digital signatures or certificates.
+- Install, launch, upgrade, repair or uninstall products.
+- Establish Windows, macOS and Linux installer runtime acceptance.
+- Upload, tag, publish, deploy or promote releases.
+- Replace the existing Suite or product release workflows.
+
+Remaining work:
+
+1. Integrate the auditor into one real consumer release workflow through a separate reviewed change.
+2. Confirm manifest repository versions and source commits against the selected release source state.
+3. Audit an actual candidate release bundle containing real installer artifacts.
+4. Complete native install/upgrade/repair/uninstall and signature verification independently on Windows, macOS and Linux.
+5. Expand consumer adoption only after the first integration is reviewed and tested.
+
+Until a consumer integration is approved, the existing Suite and product release workflows remain authoritative.
+
+## Privacy, safety and ownership
+
+- Keep this repository private.
+- Keep all release decisions and product source under the owning repositories.
+- Use existing no-cost private runners; do not add paid runners, subscriptions, metered APIs or external paid release services.
+- Never commit credentials, signing keys, tokens or private configuration.
+- Do not publish releases, create public tags, sign installers or promote artifacts without explicit owner approval.
+- A queued, skipped, stale, missing or inaccessible check is not a passing check.
+- Preserve product source, customer documents, settings and user data.
+- All AI models, prompts, provider adapters, agents and orchestration remain in private Brightdesk-AI. This repository has no AI runtime dependency.
