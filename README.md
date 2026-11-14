@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Current status — 14 November 2026:** The release-manifest schema, audit engine, manifest reader, CLI, security checks, regression tests and CI workflow are committed to `main` through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) (merge commit [`5d713aa2796097255232edf88f58224dd2241e0c`](https://github.com/conz20/Brightdesk-Release-Tools/commit/5d713aa2796097255232edf88f58224dd2241e0c)). Repository identity and scope documentation were merged through [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded `main` CI run at this update is [run #43429222814](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43429222814) on commit [`3ce32f73d4dc52879eeb6029166a9eb8c8a76e51`](https://github.com/conz20/Brightdesk-Release-Tools/commit/3ce32f73d4dc52879eeb6029166a9eb8c8a76e51): Node.js 24.22.2 verification, JavaScript syntax, schema parsing and **23 tests passed, 0 failed** on the private macOS ARM64 runner. This is the saved implementation on `main`; future reviewed work can continue to be committed there. Check the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for newer results.
+> **Current status — 14 November 2026:** The complete release-audit source, manifest reader, JSON Schema, regression tests and CI workflow are saved on `main`. The original implementation was merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1); repository scope documentation was merged through [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). Historical commits from the former documentation branch are also preserved in the ancestry of the current `main` branch. The current saved checkpoint before this README refresh is [`cc52244cbd0d1f47dbd06081276fe31129746d7f`](https://github.com/conz20/Brightdesk-Release-Tools/commit/cc52244cbd0d1f47dbd06081276fe31129746d7f). Its [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on Node.js 24.22.2 with **23 tests passed, 0 failed**. Future code and documentation updates can continue to be committed to `main`; see the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for newer results.
 
 ## Customer product scope
 
@@ -117,24 +117,14 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 
 ### Latest recorded evidence
 
-[Main-branch run #43429222814](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43429222814) passed on `main` commit `3ce32f73d4dc52879eeb6029166a9eb8c8a76e51` on 13 November 2026:
+[Main-branch run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on checkpoint commit `cc52244cbd0d1f47dbd06081276fe31129746d7f`:
 
 - Node.js 24.22.2 check: passed.
 - JavaScript syntax checks: passed.
 - Schema JSON parsing: passed.
 - Release-audit automated suite: **23 passed, 0 failed**.
 
-This run verifies the complete implementation on `main` before the README-only update that records it. The update triggers a fresh main-branch CI run. The exact implementation-head evidence is also retained below for traceability.
-
-[Implementation PR-head run #43414630736](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43414630736) passed on the exact implementation PR head `9b3ec4f8f67d801e065a7e26971b8e99ac3e2b14`:
-
-- Node.js 24.22.2 check: passed.
-- JavaScript syntax checks: passed.
-- Schema JSON parsing: passed.
-- Release-audit automated suite: **23 passed, 0 failed, 0 skipped**.
-- Workflow cleanup steps: passed.
-
-This is exact-head evidence for the merged implementation branch, not a claim that a later README commit has already passed CI. Check the live Actions page for the current `main` SHA and result.
+The run verified the complete release-tools implementation on `main`. The current README-only save will trigger a fresh CI run. Earlier implementation PR-head evidence remains available in the linked history above.
 
 The tests use synthetic fixture artifacts. They prove the audit logic against those fixtures; they do **not** mean that a real Brightdesk installer bundle has been audited.
 
