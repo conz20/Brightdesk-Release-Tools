@@ -24,3 +24,16 @@ Bright Desk software is intended to remain local-first. Security changes must no
 ## Repository access
 
 A report, issue, pull request, fork, or contribution does not grant repository access. Collaboration permissions remain repository-specific and require explicit Bright Desk owner approval.
+
+
+## Release tooling privacy, safety and ownership controls
+
+
+- Keep this repository private.
+- Keep all release decisions and product source under the owning repositories.
+- Use existing no-cost private runners; do not add paid runners, subscriptions, metered APIs or external paid release services.
+- Never commit credentials, signing keys, tokens or private configuration.
+- Do not publish releases, create public tags, sign installers or promote artifacts without explicit owner approval.
+- A queued, skipped, stale, missing or inaccessible check is not a passing check.
+- Preserve product source, customer documents, settings and user data.
+- All AI models, prompts, provider adapters, agents and orchestration remain in private Brightdesk-AI. This repository has no AI runtime dependency.
