@@ -2,8 +2,7 @@
 
 Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Current status — 14 November 2026:** The complete release-audit source, manifest reader, JSON Schema, regression tests and CI workflow are saved on `main`. The original implementation was merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1); repository scope documentation was merged through [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). Historical commits from the former documentation branch are also preserved in the ancestry of the current `main` branch. The current saved checkpoint before this README refresh is [`cc52244cbd0d1f47dbd06081276fe31129746d7f`](https://github.com/conz20/Brightdesk-Release-Tools/commit/cc52244cbd0d1f47dbd06081276fe31129746d7f). Its [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on Node.js 24.22.2 with **23 tests passed, 0 failed**. Future code and documentation updates can continue to be committed to `main`; see the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for newer results.
-
+> **Current status — checked 26 November 2026:** The current `main` commit is [`0cc0a5e57e309f3926fcd2be72b5e6244f1d48fd`](https://github.com/conz20/Brightdesk-Release-Tools/commit/0cc0a5e57e309f3926fcd2be72b5e6244f1d48fd). Its exact-main CI run [#43541997679](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541997679) passed on 14 November 2026: Node.js 24.22.2, JavaScript syntax, schema JSON parsing, and **23 tests passed, 0 failed, 0 skipped**. This is a read-only manifest and artifact-integrity auditor; it is not a release builder, installer verifier, signing service or publishing pipeline. No real Brightdesk release bundle or native install/upgrade/repair/uninstall workflow has been verified by this repository. All changes must be made on a dedicated feature branch and reviewed through a pull request. **Never commit directly to `main`.** See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for newer results.
 ## Customer product scope
 
 The approved customer product lineup is exactly:
@@ -117,15 +116,14 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 
 ### Latest recorded evidence
 
-[Main-branch run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on checkpoint commit `cc52244cbd0d1f47dbd06081276fe31129746d7f`:
+[Main-branch run #43541997679](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541997679) passed on the exact current `main` commit [`0cc0a5e57e309f3926fcd2be72b5e6244f1d48fd`](https://github.com/conz20/Brightdesk-Release-Tools/commit/0cc0a5e57e309f3926fcd2be72b5e6244f1d48fd):
 
 - Node.js 24.22.2 check: passed.
 - JavaScript syntax checks: passed.
 - Schema JSON parsing: passed.
-- Release-audit automated suite: **23 passed, 0 failed**.
+- Release-audit automated suite: **23 passed, 0 failed, 0 skipped**.
 
-The run verified the complete release-tools implementation on `main`. The current README-only save will trigger a fresh CI run. Earlier implementation PR-head evidence remains available in the linked history above.
-
+No newer `main` commit or main-branch CI run was found during the 26 November 2026 check. The README correction is being reviewed separately on a feature branch; its own exact-head CI must pass before this documentation change is considered verified.
 The tests use synthetic fixture artifacts. They prove the audit logic against those fixtures; they do **not** mean that a real Brightdesk installer bundle has been audited.
 
 ## Boundaries and work still required
