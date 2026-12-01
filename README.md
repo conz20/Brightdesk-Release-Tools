@@ -106,14 +106,14 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 ## CI and verification
 
-[CI workflow](.github/workflows/ci.yml) runs on the existing private `self-hosted, macOS, ARM64` runner. It:
+[CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
 - Verifies Node.js is exactly `24.22.2`.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
 
-The workflow uses read-only `contents: read` permissions, immutable third-party action pins and checkout without persisted credentials. It does not use paid GitHub-hosted runners or add publishing steps.
+The workflow uses read-only `contents: read` permissions, immutable third-party action pins and checkout without persisted credentials. It does not use a self-hosted runner, a personal computer, paid overage or publishing steps.
 
 ### Latest recorded evidence
 
@@ -156,7 +156,7 @@ Until a consumer integration is approved, the existing Suite and product release
 
 - Keep this repository private.
 - Keep all release decisions and product source under the owning repositories.
-- Use existing no-cost private runners; do not add paid runners, subscriptions, metered APIs or external paid release services.
+- Use GitHub-hosted runners within included Actions capacity only; do not add self-hosted runners, paid overages, subscriptions, metered APIs or external paid release services.
 - Never commit credentials, signing keys, tokens or private configuration.
 - Do not publish releases, create public tags, sign installers or promote artifacts without explicit owner approval.
 - A queued, skipped, stale, missing or inaccessible check is not a passing check.
