@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
 
-test("release audit CI requires the private macOS ARM64 runner labels", () => {
+test("release audit CI runs on GitHub-hosted Ubuntu", () => {
   const match = workflow.match(/^\s*runs-on:\s*\[([^\]]+)\]\s*$/m);
   assert.ok(match, "release audit CI must declare an explicit runner label list");
   const labels = match[1].split(",").map((label) => label.trim());
