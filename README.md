@@ -119,7 +119,7 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 
 [Main-branch run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on checkpoint commit `cc52244cbd0d1f47dbd06081276fe31129746d7f`:
 
-- Node.js 26.14.0 check: passed.
+- Node.js 26.13.1 check: passed (historical pre-upgrade run).
 - JavaScript syntax checks: passed.
 - Schema JSON parsing: passed.
 - Release-audit automated suite: **23 passed, 0 failed**.
