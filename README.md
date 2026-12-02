@@ -106,7 +106,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 ## CI and verification
 
-[CI workflow](.github/workflows/ci.yml) runs on the existing private `self-hosted, macOS, ARM64` runner. It:
+[CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
 - Verifies Node.js is exactly `26.13.1`.
 - Checks JavaScript syntax.
