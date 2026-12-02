@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
+> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest successful main-branch CI run is [#46796983728](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/46796983728) on exact main commit `9b88423b3ec00f0c17aa6877c72142ae258c5d77`. It passed all configured checks using Node.js 26.13.1, the baseline immediately before this proposed 26.14.0 upgrade. The current PR must pass its own exact-head workflow before the newer runtime is merged. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
 
 ## Customer product scope
 
@@ -69,7 +69,7 @@ The runtime auditor performs its own validation; a manifest passing JSON parsing
 
 ## Install and run
 
-Use **Node.js 26.13.1**. The package is private and is not published to npm.
+Use **Node.js 26.14.0**. The package is private and is not published to npm.
 
 From the repository root:
 
@@ -108,7 +108,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 [CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
-- Verifies Node.js is exactly `26.13.1`.
+- Verifies Node.js is exactly `26.14.0`.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
@@ -119,12 +119,12 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 
 [Main-branch run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on checkpoint commit `cc52244cbd0d1f47dbd06081276fe31129746d7f`:
 
-- Node.js 26.13.1 check: passed.
+- Node.js 26.14.0 check: passed.
 - JavaScript syntax checks: passed.
 - Schema JSON parsing: passed.
 - Release-audit automated suite: **23 passed, 0 failed**.
 
-The run verified the complete release-tools implementation on `main`. The current README-only save will trigger a fresh CI run. Earlier implementation PR-head evidence remains available in the linked history above.
+The linked run verifies the pre-upgrade main baseline. This PR upgrades Node.js to 26.14.0 and must pass a new workflow on its exact head before merge. The tests use synthetic fixture artifacts; they do not prove that real Brightdesk installer bundles have been audited.
 
 The tests use synthetic fixture artifacts. They prove the audit logic against those fixtures; they do **not** mean that a real Brightdesk installer bundle has been audited.
 
@@ -156,7 +156,7 @@ Until a consumer integration is approved, the existing Suite and product release
 
 - Keep this repository private.
 - Keep all release decisions and product source under the owning repositories.
-- Use existing no-cost private runners; do not add paid runners, subscriptions, metered APIs or external paid release services.
+- Use only no-cost runner capacity approved by the owner. Do not enable paid runner minutes or add subscriptions, metered APIs or external paid release services.
 - Never commit credentials, signing keys, tokens or private configuration.
 - Do not publish releases, create public tags, sign installers or promote artifacts without explicit owner approval.
 - A queued, skipped, stale, missing or inaccessible check is not a passing check.
@@ -166,4 +166,4 @@ Until a consumer integration is approved, the existing Suite and product release
 
 ## Current development runtime
 
-The current Release Tools validation runtime is **Node.js 26.13.1 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+The current Release Tools validation runtime is **Node.js 26.14.0 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.

@@ -18,3 +18,12 @@ test("release audit CI uses read-only permissions and does not publish", () => {
   assert.ok(workflow.includes("contents: read"));
   assert.doesNotMatch(workflow, /workflow_dispatch|gh release create|npm publish|git push/);
 });
+
+const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+
+test("package metadata and CI use the current Node.js 26.14.0 LTS baseline", () => {
+  assert.equal(packageJson.engines.node, "26.14.0");
+  assert.ok(workflow.includes("Set up Node.js 26.14.0"));
+  assert.ok(workflow.includes('node-version: "26.14.0"'));
+  assert.ok(workflow.includes('test "$(node --version)" = "v26.14.0"'));
+});
