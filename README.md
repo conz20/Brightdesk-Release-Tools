@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.14.0 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
+> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
 
 ## Customer product scope
 
@@ -69,7 +69,7 @@ The runtime auditor performs its own validation; a manifest passing JSON parsing
 
 ## Install and run
 
-Use **Node.js 26.14.0**. The package is private and is not published to npm.
+Use **Node.js 26.13.1**. The package is private and is not published to npm.
 
 From the repository root:
 
@@ -108,7 +108,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 [CI workflow](.github/workflows/ci.yml) runs on the existing private `self-hosted, macOS, ARM64` runner. It:
 
-- Verifies Node.js is exactly `26.14.0`.
+- Verifies Node.js is exactly `26.13.1`.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
@@ -119,7 +119,7 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 
 [Main-branch run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254) passed on checkpoint commit `cc52244cbd0d1f47dbd06081276fe31129746d7f`:
 
-- Node.js 26.14.0 check: passed.
+- Node.js 26.13.1 check: passed.
 - JavaScript syntax checks: passed.
 - Schema JSON parsing: passed.
 - Release-audit automated suite: **23 passed, 0 failed**.
@@ -166,4 +166,4 @@ Until a consumer integration is approved, the existing Suite and product release
 
 ## Current development runtime
 
-The current Release Tools validation runtime is **Node.js 26.14.0 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+The current Release Tools validation runtime is **Node.js 26.13.1 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
