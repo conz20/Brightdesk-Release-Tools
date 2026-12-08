@@ -25,7 +25,7 @@ The current Release Tools v1 schema at `schemas/release-manifest.schema.json` ex
 - Pages, Sheets, Decks, Notes and Database
 - Forms, Lists, Planner, To Do and Workspace
 
-Each release-target record must contain its own version, a `buildSource` object naming the actual GitHub repository and exact 40-character commit that produced it, and exactly six artifact records. The full bundle therefore contains 66 required files:
+Each release-target record must contain its installer version, a `buildSource` object naming the actual GitHub repository and exact 40-character commit that produced it, and exactly six artifact records. In the current Suite workflow, all 11 installer versions must equal the shared `releaseVersion`. The full bundle therefore contains 66 required files:
 
 | Platform | Required file types |
 |---|---|
@@ -39,7 +39,7 @@ Each artifact record must describe the file that was actually produced: its rela
 
 The Suite workflow checks out one exact Suite commit (`github.sha`) and runs the root Suite and embedded-product build scripts from that checkout. `scripts/build-apps.js` builds all ten product targets by invoking `scripts/build-app.js`; the embedded workspaces and their shared build inputs therefore come from the same Suite source snapshot.
 
-For this workflow, every one of the 11 release-target records must set `buildSource.repository` to `conz20/Brightdesk-suite` and `buildSource.commit` to the exact `github.sha` checked out for that run. The `version` field remains the actual version of each target. Do not substitute a standalone product repository's latest SHA: that separate repository tip did not produce these embedded-workspace installers. This rule records what the workflow actually builds; it does not claim that the embedded product files are identical to the latest standalone product repositories.
+For this workflow, every one of the 11 release-target records must set `buildSource.repository` to `conz20/Brightdesk-suite` and `buildSource.commit` to the exact `github.sha` checked out for that run. All 11 `version` fields must equal `releaseVersion`, which is read from the Suite root `package.json`. The product builds run `electron-builder` from the Suite repository root; the product-specific builder config does not override the version, and the product artifact verifier checks filenames against the root package version. The `1.0.0` values in embedded `apps/*/package.json` are workspace package metadata, not the installer version. Do not substitute a standalone product repository's latest SHA: that separate repository tip did not produce these embedded-workspace installers. This rule records what the workflow actually builds; it does not claim that the embedded product files are identical to the latest standalone product repositories.
 
 The Release Tools auditor validates the shape of the repository name and commit SHA but does not query GitHub to prove that a repository or commit exists. The trusted Suite collector must supply the exact workflow checkout SHA, not a floating branch tip.
 
@@ -69,7 +69,7 @@ The existing Assets monitor demonstrates the use of a GitHub App for read-only p
 A later Suite integration pull request is ready for review only when all of the following are true:
 
 1. It is based on the approved owner-gated Suite release workflow and changes only the required consumer integration files and tests.
-2. Each of the 11 records uses `buildSource.repository = conz20/Brightdesk-suite` and the exact checked-out `github.sha`; each target's version is derived from its actual release metadata.
+2. Each of the 11 records uses `buildSource.repository = conz20/Brightdesk-suite`, the exact checked-out `github.sha`, and the same installer version as the Suite root `package.json` / `releaseVersion`.
 3. Manifest production emits one valid v1 record for each of the 11 approved deliverables and six distinct required artifact formats for each record.
 4. The generated manifest's 66 artifact entries point to the final collected files and contain sizes and SHA-256 digests calculated from those files.
 5. The Release Tools checkout uses a pinned reviewed revision and short-lived, read-only App access confined to the collector job.
