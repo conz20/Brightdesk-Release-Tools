@@ -35,7 +35,9 @@ const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
 
 const MANIFEST_KEYS = new Set(["schemaVersion", "releaseVersion", "createdAt", "repositories"]);
-const REPOSITORY_KEYS = new Set(["name", "version", "commit", "artifacts"]);
+const REPOSITORY_KEYS = new Set(["name", "version", "buildSource", "artifacts"]);
+const BUILD_SOURCE_KEYS = new Set(["repository", "commit"]);
+const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
 const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256"]);
 
 function rejectUnsupportedProperties(value, allowed, label, errors) {
@@ -204,8 +206,17 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
     if (typeof repository.version !== "string" || !SEMVER.test(repository.version)) {
       errors.push(`${name} version must be a valid semantic version`);
     }
-    if (typeof repository.commit !== "string" || !COMMIT_SHA.test(repository.commit)) {
-      errors.push(`${name} commit must be a 40-character Git commit SHA`);
+    const buildSource = repository.buildSource;
+    if (!buildSource || typeof buildSource !== "object" || Array.isArray(buildSource)) {
+      errors.push(`${name} buildSource must be a JSON object`);
+    } else {
+      rejectUnsupportedProperties(buildSource, BUILD_SOURCE_KEYS, `${name} buildSource`, errors);
+      if (typeof buildSource.repository !== "string" || !BUILD_SOURCE_REPOSITORY.test(buildSource.repository)) {
+        errors.push(`${name} buildSource.repository must be a GitHub owner/repository name`);
+      }
+      if (typeof buildSource.commit !== "string" || !COMMIT_SHA.test(buildSource.commit)) {
+        errors.push(`${name} buildSource.commit must be a 40-character Git commit SHA`);
+      }
     }
     if (!Array.isArray(repository.artifacts)) {
       errors.push(`${name} artifacts must be an array`);
