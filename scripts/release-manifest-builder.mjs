@@ -10,9 +10,9 @@ const PROJECT_SET = new Set(EXPECTED_PROJECTS);
 const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((artifact) => [`${artifact.platform}/${artifact.format}`, artifact])
 );
-const SEMVER = /^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
-const ISO_DATE_TIME = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(Z|([+-])(\\d{2}):(\\d{2}))$/;
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
 
 function requireObject(value, label, allowedKeys) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -53,7 +53,7 @@ function isSafeFilename(filename) {
   return typeof filename === "string" && filename.length > 0 &&
     filename !== "." && filename !== ".." && basename(filename) === filename &&
     !filename.includes("/") && !filename.includes("\\") &&
-    !/[<>:"|?*\\u0000-\\u001f]/.test(filename) &&
+    !value.includes("/") && !value.includes("\\") && !/[<>:"|?*\u0000-\u001f]/.test(filename) &&
     !/[. ]$/.test(filename) && !isReservedWindowsDeviceName(filename);
 }
 
@@ -250,7 +250,7 @@ export async function createReleaseManifest(input, { artifactsDirectory, openArt
     openArtifact
   });
   if (!report.ok) {
-    throw new Error(`Generated release manifest failed final verification:\\n${report.errors.join("\\n")}`);
+    throw new Error(`Generated release manifest failed final verification:\n${report.errors.join("\n")}`);
   }
   return manifest;
 }
@@ -279,12 +279,12 @@ async function createManifestOutput(outputPath, manifest) {
     const flags = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL |
       (fsConstants.O_NOFOLLOW ?? 0);
     fileHandle = await open(outputPath, flags, 0o600);
-    await fileHandle.writeFile(`${JSON.stringify(manifest, null, 2)}\\n`, "utf8");
+    await fileHandle.writeFile(`${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   } catch (error) {
-    try {
-      if (fileHandle) await fileHandle.close();
-      await unlink(outputPath);
-    } catch {}
+    if (fileHandle) {
+      try { await fileHandle.close(); } catch {}
+      try { await unlink(outputPath); } catch {}
+    }
     if (error.code === "EEXIST") throw new Error("Manifest output already exists; choose a new output path.");
     throw new Error(`Could not create manifest output: ${error.message}`);
   } finally {
@@ -298,7 +298,7 @@ async function runCli() {
   const [inputArgument, artifactsArgument, outputArgument] = process.argv.slice(2);
   if (!inputArgument || !artifactsArgument || !outputArgument) {
     process.stderr.write(
-      "Usage: npm run manifest:create -- <release-manifest-input.json> <artifact-directory> <output-manifest.json>\\n"
+      "Usage: npm run manifest:create -- <release-manifest-input.json> <artifact-directory> <output-manifest.json>\n"
     );
     process.exitCode = 2;
     return;
@@ -324,10 +324,10 @@ async function runCli() {
 
     await createManifestOutput(outputPath, manifest);
     process.stdout.write(
-      `Created and verified release manifest v${manifest.schemaVersion}: ${manifest.repositories.length} repositories, ${manifest.repositories.length * REQUIRED_ARTIFACTS.length} artifacts.\\n`
+      `Created and verified release manifest v${manifest.schemaVersion}: ${manifest.repositories.length} repositories, ${manifest.repositories.length * REQUIRED_ARTIFACTS.length} artifacts.\n`
     );
   } catch (error) {
-    process.stderr.write(`Release manifest generation failed: ${error.message}\\n`);
+    process.stderr.write(`Release manifest generation failed: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
