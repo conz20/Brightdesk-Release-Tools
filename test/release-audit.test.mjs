@@ -137,6 +137,16 @@ test("rejects unknown projects, duplicate repositories, invalid source commits a
   });
 });
 
+test("rejects a target version that differs from the Suite release version", async () => {
+  await withFixture(async ({ manifest }) => {
+    manifest.repositories[1].version = "1.0.0";
+    const report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message =>
+      message.includes("Brightdesk-Pages version must match releaseVersion 0.1.0")
+    ));
+  });
+});
+
 test("detects artifact size and SHA-256 mismatches and unlisted files", async () => {
   await withFixture(async ({ manifest, artifactsDirectory }) => {
     const artifact = manifest.repositories[0].artifacts[0];
