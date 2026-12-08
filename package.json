@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "audit": "node scripts/release-audit.mjs"
+    "audit": "node scripts/release-audit.mjs",
+    "manifest:create": "node scripts/release-manifest-builder.mjs"
   }
 }
