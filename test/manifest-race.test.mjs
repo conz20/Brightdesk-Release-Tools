@@ -36,3 +36,40 @@ test("rejects a manifest replaced by a symbolic link after the initial lstat", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("rejects a same-size manifest rewritten in place during its read", async () => {
+  const root = await mkdtemp(join(tmpdir(), "brightdesk-manifest-race-"));
+  const manifestPath = join(root, "release-manifest.json");
+  let rewritten = false;
+
+  try {
+    const original = JSON.stringify({ source: "original" });
+    const replacement = JSON.stringify({ source: "revised!" });
+    assert.equal(replacement.length, original.length);
+    await writeFile(manifestPath, original, "utf8");
+
+    await assert.rejects(
+      readManifestFile(manifestPath, {
+        openManifest: async (path, flags) => {
+          const handle = await open(path, flags);
+          return {
+            stat: (...args) => handle.stat(...args),
+            readFile: async options => {
+              const contents = await handle.readFile(options);
+              await writeFile(path, replacement, "utf8");
+              rewritten = true;
+              return contents;
+            },
+            close: () => handle.close()
+          };
+        }
+      }),
+      /manifest changed during verification/i
+    );
+
+    assert.equal(rewritten, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
