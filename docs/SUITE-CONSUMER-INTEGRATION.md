@@ -9,9 +9,9 @@ This document does not claim that the auditor has been integrated, that a releas
 
 ## Recommended integration point
 
-The first consumer should be the Brightdesk Suite release workflow, because that workflow already collects the Suite and the ten approved standalone product installers into one candidate bundle.
+The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. However, the inspected workflow on Suite PR #179 does **not yet upload all ten product installers**: the product build scripts write them beneath `release/apps/org.brightdesk.<app-id>/`, while the platform upload step currently selects only `release/${matrix.platform}/**`. The `release/apps/**` product output is therefore outside the uploaded platform artifact path. A consumer integration must first correct the platform artifact upload/collection contract so all ten products are actually present; do not describe the current candidate as a complete Suite-plus-ten bundle until this is fixed.
 
-The appropriate gate is the Suite workflow's `collect` job, after all three platform artifacts have been downloaded into their separate folders and before the combined bundle is uploaded. The Release Tools audit should run against that complete, assembled directory. A failed, missing or incomplete audit must fail the collection job, prevent the combined bundle upload and therefore prevent the downstream publishing job from running.
+Once the upload/collection paths include the Suite installer and all ten product installers, the Release Tools audit belongs in the `collect` job after all platform and product artifacts have been downloaded and before the combined bundle is uploaded. A failed, missing or incomplete audit must fail collection, prevent the combined bundle upload and therefore prevent the downstream publishing job from running.
 
 The auditor is a verification step only. Keep the existing platform build and native verification stages in the Suite repository. Do not turn Release Tools into a builder, signer, notarisation service, installer test harness or publisher.
 
@@ -33,7 +33,20 @@ Each release-target record must contain its installer version, a `buildSource` o
 | macOS universal | `.dmg`, `.pkg` and `.zip` |
 | Linux x64 | `.AppImage` and `.deb` |
 
-Each artifact record must describe the file that was actually produced: its relative filename, positive byte size and SHA-256 digest. The audit must run on the final collected files, not on synthetic fixtures or expected filenames alone.
+Each artifact record must describe the file that was actually produced: its filename, positive byte size and SHA-256 digest. The manifest covers 66 installer files; the wider release bundle may also contain legal notices, helper scripts and build metadata, which are not part of the 66 installer entries. The audit must run on the final collected files, not on synthetic fixtures or expected filenames alone.
+
+### Collector layout and flat staging requirement
+
+The current Suite workflow downloads platform artifacts into separate `release/Linux`, `release/Windows` and `release/macOS` folders and places the committed `package-lock.json` under `release/build-metadata/`. That complete release tree is **not** a valid input directory for the current Release Tools builder: PR #12 requires exactly 66 regular files in one flat directory, rejects nested folders and unlisted files, and records simple filenames rather than paths. Do not point the builder at the whole `release/` folder.
+
+The later consumer change must therefore:
+
+1. Ensure the platform upload artifacts actually include the product installer files under `release/apps/org.brightdesk.<app-id>/` (or upload those product files as separate, explicitly collected artifacts). The current `release/${matrix.platform}/**` upload path alone does not include them.
+2. After downloads, select exactly one real file for each of the 11 targets and six required formats, and copy those 66 files into a dedicated flat staging directory. Preserve each real artifact's identity and use unique, safe filenames; do not synthesize placeholder files or invent missing formats.
+3. Keep the input JSON and output manifest outside that flat staging directory. The staging directory must contain no folders, legal notices, helper scripts, lockfiles, checksums or other extra files when the builder runs.
+4. Run the manifest builder against the flat staging directory. Only after it succeeds, place the generated manifest in the separate `release/build-metadata/` area for inclusion in the combined bundle.
+
+This staging step keeps the auditor's strict 66-file boundary separate from the wider release bundle. The final combined upload should occur only after the complete installer set has been collected and the generated manifest has passed the read-only audit.
 
 ### Build-source provenance rule
 
@@ -47,7 +60,7 @@ The Release Tools auditor validates the shape of the repository name and commit 
 
 Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-directory> <output-manifest.json>`. The builder accepts explicit target versions, `buildSource.repository` and `buildSource.commit` values, plus the six artifact filenames per target. It calculates byte sizes and SHA-256 digests from the actual files, then runs the read-only auditor against the generated manifest before writing it.
 
-PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and each target's version from the version metadata actually used by its build. It must not fill any field from guessed values or a floating repository tip.
+PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and every target version from the Suite root `package.json` version actually used by the current build. The current product verifier also compares product artifact filenames with that root version. It must not fill any field from guessed values or a floating repository tip.
 
 ## Private repository access
 
@@ -84,6 +97,7 @@ A later Suite integration pull request is ready for review only when all of the 
 - Suite PR #179 is the active owner-gating change for the release workflow. Avoid overlapping edits until its status is resolved.
 - The build-source provenance rule is established from the inspected workflow. The required generator is in Release Tools PR #12, which remains draft and unmerged; the consumer must wait for an accepted revision.
 - The Suite collector's private App access is not yet confirmed.
+- The current platform upload path omits the nested `release/apps/**` product installer outputs, and the builder requires a separate flat 66-file staging directory. Both artifact transfer and staging must be implemented and tested before the first consumer integration can pass.
 - No actual 66-file release bundle has been audited by this tool, and no platform install, upgrade, repair, uninstall, signature or notarisation acceptance is claimed here.
 
 Keep the Suite-plus-ten product boundary exact. Keep all customer applications local-first and free forever. Do not add external customer-content processing, telemetry, accounts, paid services, new products, release permissions or publication behaviour as part of this integration.
