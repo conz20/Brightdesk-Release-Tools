@@ -53,7 +53,7 @@ function isSafeFilename(filename) {
   return typeof filename === "string" && filename.length > 0 &&
     filename !== "." && filename !== ".." && basename(filename) === filename &&
     !filename.includes("/") && !filename.includes("\\") &&
-    !value.includes("/") && !value.includes("\\") && !/[<>:"|?*\u0000-\u001f]/.test(filename) &&
+    !filename.includes("/") && !filename.includes("\\") && !/[<>:"|?*\u0000-\u001f]/.test(filename) &&
     !/[. ]$/.test(filename) && !isReservedWindowsDeviceName(filename);
 }
 
