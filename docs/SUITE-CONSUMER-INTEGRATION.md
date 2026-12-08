@@ -9,7 +9,7 @@ This document does not claim that the auditor has been integrated, that a releas
 
 ## Recommended integration point
 
-The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. However, the inspected workflow on Suite PR #179 does **not yet upload all ten product installers**. The product builder config writes them beneath `release/apps/<appId>/` (for example, `release/apps/pages/`), but `scripts/verify-product-artifacts.js` searches `release/apps/org.brightdesk.<applicationId>/` (for example, `release/apps/org.brightdesk.pages/`); those paths do not match. Independently, the platform upload step currently selects only `release/${matrix.platform}/**`, so the product output is also outside the uploaded platform artifact path. A consumer integration must first correct the builder/verifier output path and the platform artifact upload/collection contract so all ten products are actually present; do not describe the current candidate as a complete Suite-plus-ten bundle until this is fixed.
+The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. The current Suite PR #179 head (`1f4205e1e7714855aa51468fa2b5c42477340468`) has aligned the product builder and verifier under `release/apps/<appId>/`. However, the new placement command does not move those files into the platform upload folder: it runs `mv release/apps "$dest/apps"`, but `dest` was declared only inside a separate `node -e` process and is not a Bash variable. With the shell variable unset, the destination expands to `/apps`, not `release/$BRIGHTDESK_PLATFORM/apps`. The platform upload still selects only `release/${matrix.platform}/**`, so the ten product installers are still not included. The current workflow must not be described as producing a complete Suite-plus-ten bundle until the transfer command and its regression test are corrected.
 
 Once the upload/collection paths include the Suite installer and all ten product installers, the Release Tools audit belongs in the `collect` job after all platform and product artifacts have been downloaded and before the combined bundle is uploaded. A failed, missing or incomplete audit must fail collection, prevent the combined bundle upload and therefore prevent the downstream publishing job from running.
 
@@ -62,22 +62,26 @@ Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-dir
 
 PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and every target version from the Suite root `package.json` version actually used by the current build. The current product verifier also compares product artifact filenames with that root version. It must not fill any field from guessed values or a floating repository tip.
 
-## Blocking artifact-layout mismatch in Suite PR #179
+## Blocking product transfer error in Suite PR #179
 
-A source review of the exact Suite PR #179 head (`3916cf116f9ee16af42f02573b7e15c509276c70`) found a mismatch between product build output, product verification and platform artifact upload. This is a release-blocking integration prerequisite; it has not been changed in this documentation PR.
+A source review of the current Suite PR #179 head (`1f4205e1e7714855aa51468fa2b5c42477340468`) found that the product builder/verifier directory mismatch has been corrected, but the product-to-platform transfer remains broken. The current build workflow adds the following shell command after a Node.js helper:
 
-- `electron-builder.app.config.js` sets each product's output directory to `release/apps/<appId>` (for example, `release/apps/pages`).
-- `scripts/verify-product-artifacts.js` searches for each product under `release/apps/org.brightdesk.<applicationId>` (for example, `release/apps/org.brightdesk.pages`). Those paths do not match the configured builder output paths.
-- `.github/workflows/build-release.yml` uploads only `release/<platform>/**` for each platform. The product output directories are outside those platform folders, and the collector later downloads only those platform artifacts. The combined bundle therefore cannot be assumed to contain the ten products' 60 installer files.
+- `electron-builder.app.config.js` writes product output beneath `release/apps/<appId>`.
+- `scripts/verify-product-artifacts.js` now searches beneath `release/apps/<applicationId>`, matching the configured output path; the latest `tests/product-release-artifacts.test.js` derives fixture paths from the builder config.
+- The placement step computes `dest` inside a separate `node -e` process, then attempts `mv release/apps "$dest/apps"` in Bash. Variables created by the child Node.js process are not available to the parent shell. Since no Bash `dest` variable is declared, the quoted destination expands to `/apps`, not the platform directory.
+- `.github/workflows/build-release.yml` still uploads only `release/<platform>/**`; the product directory must be moved to `release/$BRIGHTDESK_PLATFORM/apps` (or another explicit path under that platform directory) before upload.
+- `tests/release-workflows.test.js` currently asserts the broken literal command `mv release/apps "$dest/apps"`, so that regression test endorses the wrong destination rather than catching it.
 
-Until this is corrected in the Suite release workflow, product verification cannot reliably find the configured outputs, and the collector cannot receive the complete 66-file bundle required by Release Tools. Before adding the manifest gate, a separate reviewed Suite change must:
+This finding is tracked in [Suite issue #180](https://github.com/conz20/Brightdesk-suite/issues/180). A review comment is also attached to the exact current line in [Suite PR #179](https://github.com/conz20/Brightdesk-suite/pull/179#pullrequestreview-6239865572).
 
-1. Define one canonical product-output path and use it consistently in the builder and verifier.
-2. Place or copy the verified product installers into the platform artifact upload paths, or upload a separate product artifact that the collector explicitly downloads.
-3. Verify all ten products and all six formats against the actual files on each platform, then confirm the assembled collector bundle contains exactly the 66 installer files plus any separately handled metadata.
-4. Run a test against the real generated directory structure so the workflow cannot pass while omitting product installers.
+Before adding the Release Tools manifest gate, the Suite release workflow must:
 
-Do not work around this by weakening the 66-file requirement, by treating missing files as optional, or by generating manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
+1. Move product files into the platform artifact folder using a shell variable that is actually set in the current shell, such as `mv release/apps "release/$BRIGHTDESK_PLATFORM/apps"`.
+2. Change `tests/release-workflows.test.js` to assert the correct platform-relative destination and reject the unset-`dest` form.
+3. Verify all ten products and all six formats against real files on each platform, then confirm the assembled collector bundle contains exactly the 66 installer files plus separately handled metadata.
+4. Run the updated Suite workflow regression tests and exact-head GitHub-hosted CI. The latest run for head `1f4205e1e7714855aa51468fa2b5c42477340468` was still queued or in progress when this document was reviewed; no passing result is claimed for that head.
+
+Do not work around this by weakening the 66-file requirement, treating missing files as optional, or generating manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
 
 ## Private repository access
 
