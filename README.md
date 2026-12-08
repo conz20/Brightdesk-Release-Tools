@@ -28,7 +28,7 @@ The current implementation provides:
 - Release manifest v1 JSON Schema at `schemas/release-manifest.schema.json`.
 - An exact 11-repository inventory and six required artifact formats per repository: **66 expected artifacts** for a complete portfolio release.
 - Semantic Versioning validation for release and product versions, including strict prerelease/build identifier rules.
-- Validation of source commit SHA shape (40 hexadecimal characters) and RFC 3339 timestamps with an explicit timezone.
+- Validation of build-source GitHub repository names, exact 40-character source commit SHAs and RFC 3339 timestamps with an explicit timezone.
 - Platform/format pairing, filename-extension checks, portable filename restrictions and Windows-reserved device-name rejection.
 - Streaming SHA-256 and byte-size verification for every supplied artifact.
 - Detection of missing, unexpected and duplicate repositories and artifacts.
@@ -62,7 +62,7 @@ A version-1 manifest contains:
 - `releaseVersion`: the Suite release version, using valid SemVer.
 - `createdAt`: a real RFC 3339 date-time with an explicit timezone.
 - `repositories`: exactly one entry for the Suite and each of the ten approved products.
-- Each repository entry contains its name, own version, exact 40-character source commit SHA and artifact records.
+- Each release-target entry contains its name and own version, a `buildSource` repository and exact 40-character commit SHA, and artifact records. `buildSource` identifies the repository checkout that actually produced the files; it may differ from the target product repository.
 - Each artifact record contains its platform, format, safe filename, positive byte size and SHA-256 digest.
 
 The runtime auditor performs its own validation; a manifest passing JSON parsing alone is not sufficient.
@@ -71,7 +71,9 @@ The runtime auditor performs its own validation; a manifest passing JSON parsing
 
 The manifest builder creates a Release Manifest v1 from explicit source metadata and the actual files in a completed artifact directory. It calculates each file's byte size and SHA-256 digest, then runs the read-only auditor over the generated manifest before writing it.
 
-Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the real source version, the exact source commit SHA used for that build, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
+Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the target's real version, `buildSource.repository`, `buildSource.commit` for the exact checkout that produced the installer, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
+
+For the current Suite release workflow, the Suite and all ten products are built from embedded workspaces in the same `conz20/Brightdesk-suite` checkout. Therefore all 11 target records must identify `conz20/Brightdesk-suite` and the exact `github.sha` checked out by that build. Do not use the latest SHA from a standalone product repository as the build source: that repository tip did not produce the embedded-workspace installer. The product `version` remains the actual version of that release target.
 
 Run the builder from the repository root:
 
@@ -81,7 +83,7 @@ npm run manifest:create -- ./release-manifest-input.json ./artifacts ./release-m
 
 The artifact directory must contain exactly the 66 expected non-empty regular files, with no extra files, folders or symbolic links. Every listed filename must refer to a file in that directory. The input and output manifest paths must be outside the artifact directory; the output file must not already exist. The command fails rather than producing a partial or unverified manifest when source metadata, files, sizes, hashes or the required artifact matrix do not pass.
 
-The builder does not discover or invent the source versions and commits, build installers, sign or notarise files, test installation, upload artifacts, create tags or publish releases. The supplied source metadata must come from the actual release build process. A generated manifest proves the identity and integrity of the supplied files; it does not prove that the installers install or run correctly.
+The builder does not discover or invent target versions or build-source commits, build installers, sign or notarise files, test installation, upload artifacts, create tags or publish releases. The supplied build-source metadata must come from the actual release build process. A generated manifest proves the identity and integrity of the supplied files; it does not prove that the installers install or run correctly.
 
 
 ## Install and run
@@ -162,7 +164,7 @@ It does not:
 Remaining work:
 
 1. Integrate the auditor into one real consumer release workflow through a separate reviewed change.
-2. Confirm manifest repository versions and source commits against the selected release source state.
+2. Derive each target version from its release package metadata and each `buildSource` repository/commit from the exact checkout used by the consumer workflow; the auditor checks metadata shape but does not query GitHub to prove the commit exists.
 3. Audit an actual candidate release bundle containing real installer artifacts.
 4. Complete native install/upgrade/repair/uninstall and signature verification independently on Windows, macOS and Linux.
 5. Expand consumer adoption only after the first integration is reviewed and tested.
