@@ -9,7 +9,7 @@ This document does not claim that the auditor has been integrated, that a releas
 
 ## Recommended integration point
 
-The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. The current Suite PR #179 head (`1f4205e1e7714855aa51468fa2b5c42477340468`) has aligned the product builder and verifier under `release/apps/<appId>/`. However, the new placement command does not move those files into the platform upload folder: it runs `mv release/apps "$dest/apps"`, but `dest` was declared only inside a separate `node -e` process and is not a Bash variable. With the shell variable unset, the destination expands to `/apps`, not `release/$BRIGHTDESK_PLATFORM/apps`. The platform upload still selects only `release/${matrix.platform}/**`, so the ten product installers are still not included. The current workflow must not be described as producing a complete Suite-plus-ten bundle until the transfer command and its regression test are corrected.
+The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. The latest Suite PR #179 head (`8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc`) now proposes the complete product transfer correction: the verifier scans `release/apps/<appId>/`, matching electron-builder, and the platform step moves that directory to `release/$BRIGHTDESK_PLATFORM/apps/` before uploading `release/<platform>/**`. The regression test now checks that exact destination. GitHub-hosted checks for this latest head have not yet completed, and the actual platform installer matrix has not run; therefore the corrected branch is not yet accepted evidence of a complete Suite-plus-ten bundle.
 
 Once the upload/collection paths include the Suite installer and all ten product installers, the Release Tools audit belongs in the `collect` job after all platform and product artifacts have been downloaded and before the combined bundle is uploaded. A failed, missing or incomplete audit must fail collection, prevent the combined bundle upload and therefore prevent the downstream publishing job from running.
 
@@ -41,7 +41,7 @@ The current Suite workflow downloads platform artifacts into separate `release/L
 
 The later consumer change must therefore:
 
-1. First align the product builder and verifier to one canonical output path. The builder currently writes to `release/apps/<appId>/`; after that path mismatch is fixed, ensure the platform upload artifacts include the product installer files (or upload the product files as separate, explicitly collected artifacts). The current `release/${matrix.platform}/**` upload path alone does not include them.
+1. Use a Suite revision where the verifier scans the same `release/apps/<appId>/` path that electron-builder creates, and the workflow moves that folder to `release/$BRIGHTDESK_PLATFORM/apps/` before the `release/<platform>/**` upload. The latest Suite PR #179 head proposes this correction; first require its exact-head tests to pass and the change to be accepted, then verify the actual uploaded platform artifacts contain all ten product folders.
 2. After downloads, select exactly one real file for each of the 11 targets and six required formats, and copy those 66 files into a dedicated flat staging directory. Preserve each real artifact's identity and use unique, safe filenames; do not synthesize placeholder files or invent missing formats.
 3. Keep the input JSON and output manifest outside that flat staging directory. The staging directory must contain no folders, legal notices, helper scripts, lockfiles, checksums or other extra files when the builder runs.
 4. Run the manifest builder against the flat staging directory. Only after it succeeds, place the generated manifest in the separate `release/build-metadata/` area for inclusion in the combined bundle.
@@ -62,26 +62,24 @@ Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-dir
 
 PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and every target version from the Suite root `package.json` version actually used by the current build. The current product verifier also compares product artifact filenames with that root version. It must not fill any field from guessed values or a floating repository tip.
 
-## Blocking product transfer error in Suite PR #179
+## Product transfer correction proposed in Suite PR #179
 
-A source review of the current Suite PR #179 head (`1f4205e1e7714855aa51468fa2b5c42477340468`) found that the product builder/verifier directory mismatch has been corrected, but the product-to-platform transfer remains broken. The current build workflow adds the following shell command after a Node.js helper:
+The original transfer defect was identified on Suite PR #179 head `1f4205e1e7714855aa51468fa2b5c42477340468`. The product verifier/build output mismatch had already been corrected on that revision, but the command attempted to use a Node.js process-local `dest` variable from the parent Bash shell. The transfer command therefore did not target the platform artifact folder, and the regression test checked the broken command.
 
-- `electron-builder.app.config.js` writes product output beneath `release/apps/<appId>`.
-- `scripts/verify-product-artifacts.js` now searches beneath `release/apps/<applicationId>`, matching the configured output path; the latest `tests/product-release-artifacts.test.js` derives fixture paths from the builder config.
-- The placement step computes `dest` inside a separate `node -e` process, then attempts `mv release/apps "$dest/apps"` in Bash. Variables created by the child Node.js process are not available to the parent shell. Since no Bash `dest` variable is declared, the quoted destination expands to `/apps`, not the platform directory.
-- `.github/workflows/build-release.yml` still uploads only `release/<platform>/**`; the product directory must be moved to `release/$BRIGHTDESK_PLATFORM/apps` (or another explicit path under that platform directory) before upload.
-- `tests/release-workflows.test.js` currently asserts the broken literal command `mv release/apps "$dest/apps"`, so that regression test endorses the wrong destination rather than catching it.
+Suite PR #179 now proposes the follow-up correction at head `8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc`:
 
-This finding is tracked in [Suite issue #180](https://github.com/conz20/Brightdesk-suite/issues/180). A review comment is also attached to the exact current line in [Suite PR #179](https://github.com/conz20/Brightdesk-suite/pull/179#pullrequestreview-6239865572).
+- The verifier scans `release/apps/<appId>/`, matching the electron-builder configured output.
+- Product fixtures derive their paths from `electron-builder.app.config.js`.
+- The placement step requires `release/apps/` to exist and moves it to the explicit shell destination `release/$BRIGHTDESK_PLATFORM/apps/`; it no longer relies on a variable from the Node.js child process.
+- The workflow regression test checks the exact move command and confirms the platform upload includes nested product folders.
 
-Before adding the Release Tools manifest gate, the Suite release workflow must:
+This is the expected transfer layout for the collector: `release/Linux/apps/<appId>/<installer>`, `release/Windows/apps/<appId>/<installer>` and `release/macOS/apps/<appId>/<installer>`. The collector still must stage exactly 66 real installer files into a separate flat directory for Release Tools PR #12.
 
-1. Move product files into the platform artifact folder using a shell variable that is actually set in the current shell, such as `mv release/apps "release/$BRIGHTDESK_PLATFORM/apps"`.
-2. Change `tests/release-workflows.test.js` to assert the correct platform-relative destination and reject the unset-`dest` form.
-3. Verify all ten products and all six formats against real files on each platform, then confirm the assembled collector bundle contains exactly the 66 installer files plus separately handled metadata.
-4. Run the updated Suite workflow regression tests and exact-head GitHub-hosted CI. The latest run for head `1f4205e1e7714855aa51468fa2b5c42477340468` was still queued or in progress when this document was reviewed; no passing result is claimed for that head.
+**Validation state:** README freshness passed for the earlier updated head `1f4205e1e7714855aa51468fa2b5c42477340468`. The latest head `8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc` includes the explicit destination fix; its new exact-head checks must complete successfully before this correction can be treated as validated. The PR-only checks do not run the owner-only main-branch platform release matrix, so no actual 66-installer bundle has yet demonstrated this layout. The PR remains open and unmerged.
 
-Do not work around this by weakening the 66-file requirement, treating missing files as optional, or generating manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
+Suite issue #180 records the original transfer defect. Keep it open until the exact-head checks pass and the accepted release workflow is shown to collect the actual product installers.
+
+Do not weaken the 66-file requirement, treat missing files as optional, or generate manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
 
 ## Private repository access
 
@@ -115,10 +113,10 @@ A later Suite integration pull request is ready for review only when all of the 
 ## Current prerequisites and boundaries
 
 - Release Tools PR #10 proposes Node.js 26.14.0 and has separate exact-head validation evidence, but remains draft and unmerged. Its own repository Actions job failed before runner allocation, with no steps recorded. Do not describe that failed job as a source-test failure or claim the PR has been merged. Use an accepted Release Tools revision for production integration.
-- Suite PR #179 is the active owner-gating change for the release workflow. Avoid overlapping edits until its status is resolved.
+- Suite PR #179 now includes the proposed product output/verifier/upload correction on its owner-gated workflow branch. It remains open and the latest exact-head checks plus a real platform artifact collection are still required; do not duplicate the correction elsewhere.
 - The build-source provenance rule is established from the inspected workflow. The required generator is in Release Tools PR #12, which remains draft and unmerged; the consumer must wait for an accepted revision.
 - The Suite collector's private App access is not yet confirmed.
-- The current platform upload path omits the nested `release/apps/**` product installer outputs, and the builder requires a separate flat 66-file staging directory. Both artifact transfer and staging must be implemented and tested before the first consumer integration can pass.
+- The latest Suite PR #179 head proposes to include the nested product installer outputs under each platform artifact, but the revised checks and an actual 66-installer collection have not yet confirmed the result. The Release Tools builder still requires a separate flat 66-file staging directory, which remains outstanding.
 - No actual 66-file release bundle has been audited by this tool, and no platform install, upgrade, repair, uninstall, signature or notarisation acceptance is claimed here.
 
 Keep the Suite-plus-ten product boundary exact. Keep all customer applications local-first and free forever. Do not add external customer-content processing, telemetry, accounts, paid services, new products, release permissions or publication behaviour as part of this integration.
