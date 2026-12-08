@@ -1,6 +1,6 @@
 # Brightdesk Release Tools
 
-Private engineering infrastructure for read-only release-manifest and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
+Private engineering infrastructure for release-manifest generation and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
 > **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
 
@@ -59,10 +59,10 @@ The canonical schema is `schemas/release-manifest.schema.json`.
 A version-1 manifest contains:
 
 - `schemaVersion`: `1`.
-- `releaseVersion`: the Suite release version, using valid SemVer.
+- `releaseVersion`: the Suite root package version, using valid SemVer. The current Suite workflow uses it for the Suite and all ten embedded product installers.
 - `createdAt`: a real RFC 3339 date-time with an explicit timezone.
 - `repositories`: exactly one entry for the Suite and each of the ten approved products.
-- Each release-target entry contains its name and own version, a `buildSource` repository and exact 40-character commit SHA, and artifact records. `buildSource` identifies the repository checkout that actually produced the files; it may differ from the target product repository.
+- Each release-target entry contains its name, installer version, a `buildSource` repository and exact 40-character commit SHA, and artifact records. `buildSource` identifies the repository checkout that actually produced the files; it may differ from the target product repository. In the current Suite workflow, all 11 installer versions must equal `releaseVersion`.
 - Each artifact record contains its platform, format, safe filename, positive byte size and SHA-256 digest.
 
 The runtime auditor performs its own validation; a manifest passing JSON parsing alone is not sufficient.
@@ -71,9 +71,11 @@ The runtime auditor performs its own validation; a manifest passing JSON parsing
 
 The manifest builder creates a Release Manifest v1 from explicit source metadata and the actual files in a completed artifact directory. It calculates each file's byte size and SHA-256 digest, then runs the read-only auditor over the generated manifest before writing it.
 
-Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the target's real version, `buildSource.repository`, `buildSource.commit` for the exact checkout that produced the installer, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
+Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the installer version (currently the same root Suite package version as `releaseVersion`), `buildSource.repository`, `buildSource.commit` for the exact checkout that produced the installer, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
 
-For the current Suite release workflow, the Suite and all ten products are built from embedded workspaces in the same `conz20/Brightdesk-suite` checkout. Therefore all 11 target records must identify `conz20/Brightdesk-suite` and the exact `github.sha` checked out by that build. Do not use the latest SHA from a standalone product repository as the build source: that repository tip did not produce the embedded-workspace installer. The product `version` remains the actual version of that release target.
+For the current Suite release workflow, the Suite and all ten products are built from embedded workspaces in the same `conz20/Brightdesk-suite` checkout. Therefore all 11 target records must identify `conz20/Brightdesk-suite` and the exact `github.sha` checked out by that build. Do not use the latest SHA from a standalone product repository as the build source: that repository tip did not produce the embedded-workspace installer.
+
+All 11 installer versions must also equal the Suite root `package.json` version (`releaseVersion`). The product builds run `electron-builder` from the Suite repository root, and the app-specific builder config does not override `version`; the product artifact verifier also checks filenames against the root package version. The `1.0.0` values in embedded `apps/*/package.json` files are workspace package metadata, not the version used for these installers. The auditor and generator reject a target version that differs from `releaseVersion`.
 
 Run the builder from the repository root:
 
@@ -83,7 +85,7 @@ npm run manifest:create -- ./release-manifest-input.json ./artifacts ./release-m
 
 The artifact directory must contain exactly the 66 expected non-empty regular files, with no extra files, folders or symbolic links. Every listed filename must refer to a file in that directory. The input and output manifest paths must be outside the artifact directory; the output file must not already exist. The command fails rather than producing a partial or unverified manifest when source metadata, files, sizes, hashes or the required artifact matrix do not pass.
 
-The builder does not discover or invent target versions or build-source commits, build installers, sign or notarise files, test installation, upload artifacts, create tags or publish releases. The supplied build-source metadata must come from the actual release build process. A generated manifest proves the identity and integrity of the supplied files; it does not prove that the installers install or run correctly.
+The builder does not discover or invent installer versions or build-source commits, build installers, sign or notarise files, test installation, upload artifacts, create tags or publish releases. The supplied build-source metadata must come from the actual release build process. A generated manifest proves the identity and integrity of the supplied files; it does not prove that the installers install or run correctly.
 
 
 ## Install and run
