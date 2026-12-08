@@ -200,6 +200,16 @@ test("rejects malformed source metadata and undeclared properties", async () => 
   });
 });
 
+test("rejects a target installer version that differs from releaseVersion", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    input.repositories[1].version = "1.0.0";
+    await assert.rejects(
+      createReleaseManifest(input, { artifactsDirectory }),
+      /Brightdesk-Pages version must match releaseVersion 0.1.0/i
+    );
+  });
+});
+
 test("rejects unsafe artifact paths and incorrect filename extensions", async () => {
   await withFixture(async ({ input, artifactsDirectory }) => {
     for (const filename of ["../outside.exe", "nested/file.exe", "CON.exe", "bad:name.exe", "trailing."]) {
