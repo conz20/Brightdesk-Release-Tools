@@ -321,7 +321,7 @@ test("CLI does not overwrite or delete an existing manifest output", async () =>
   await withFixture(async ({ input, artifactsDirectory, root }) => {
     const inputPath = join(root, "release-manifest-input.json");
     const outputPath = join(root, "release-manifest.json");
-    const existingContent = "{\\"owner\\":\\"keep-this-file\\"}\\n";
+    const existingContent = '{"owner":"keep-this-file"}\n';
     await writeFile(inputPath, JSON.stringify(input, null, 2));
     await writeFile(outputPath, existingContent);
 
