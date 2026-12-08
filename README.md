@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for release-manifest generation and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This tool is a read-only manifest and artifact-integrity auditor, not a release builder, installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
+> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This repository provides a manifest generator and a read-only artifact-integrity auditor. It is not an installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
 
 ## Customer product scope
 
@@ -145,13 +145,13 @@ The workflow uses read-only `contents: read` permissions, immutable third-party 
 - Schema JSON parsing: passed.
 - Release-audit automated suite: **23 passed, 0 failed**.
 
-The run verified the complete release-tools implementation on `main`. The current README-only save will trigger a fresh CI run. Earlier implementation PR-head evidence remains available in the linked history above.
+The run is historical main-branch evidence only. It does not validate the unmerged changes in this draft PR; the exact-head feature validation is recorded in [PR #12](https://github.com/conz20/Brightdesk-Release-Tools/pull/12).
 
 The tests use synthetic fixture artifacts. They prove the audit logic against those fixtures; they do **not** mean that a real Brightdesk installer bundle has been audited.
 
 ## Boundaries and work still required
 
-This first increment is a verification tool, not a complete release pipeline.
+This repository provides manifest generation and verification, not a complete release pipeline.
 
 It does not:
 
