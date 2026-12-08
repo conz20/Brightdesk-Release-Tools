@@ -336,7 +336,7 @@ test("accepts valid SemVer identifiers and rejects malformed prerelease/build id
 
     const validVersion = "1.2.3-alpha.1+build.007";
     manifest.releaseVersion = validVersion;
-    manifest.repositories[0].version = validVersion;
+    for (const repository of manifest.repositories) repository.version = validVersion;
     assert.equal(releaseVersionPattern.test(validVersion), true);
     assert.equal(repositoryVersionPattern.test(validVersion), true);
     assert.equal((await auditReleaseManifest(manifest, { artifactsDirectory })).ok, true);
