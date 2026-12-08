@@ -201,7 +201,7 @@ test("rejects unsafe artifact paths and incorrect filename extensions", async ()
   });
 });
 
-test("rejects missing and empty artifact files", async () => {
+test("rejects a missing artifact file", async () => {
   await withFixture(async ({ input, artifactsDirectory }) => {
     const missing = structuredClone(input);
     const missingName = missing.repositories[0].artifacts[0].file;
@@ -210,7 +210,11 @@ test("rejects missing and empty artifact files", async () => {
       createReleaseManifest(missing, { artifactsDirectory }),
       /missing artifact file/i
     );
+  });
+});
 
+test("rejects an empty artifact file", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
     const empty = structuredClone(input);
     const emptyName = empty.repositories[1].artifacts[0].file;
     await writeFile(join(artifactsDirectory, emptyName), "");
