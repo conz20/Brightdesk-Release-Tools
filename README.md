@@ -67,6 +67,23 @@ A version-1 manifest contains:
 
 The runtime auditor performs its own validation; a manifest passing JSON parsing alone is not sufficient.
 
+## Create a release manifest
+
+The manifest builder creates a Release Manifest v1 from explicit source metadata and the actual files in a completed artifact directory. It calculates each file's byte size and SHA-256 digest, then runs the read-only auditor over the generated manifest before writing it.
+
+Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the real source version, the exact source commit SHA used for that build, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
+
+Run the builder from the repository root:
+
+```sh
+npm run manifest:create -- ./release-manifest-input.json ./artifacts ./release-manifest.json
+```
+
+The artifact directory must contain exactly the 66 expected non-empty regular files, with no extra files, folders or symbolic links. Every listed filename must refer to a file in that directory. The input and output manifest paths must be outside the artifact directory; the output file must not already exist. The command fails rather than producing a partial or unverified manifest when source metadata, files, sizes, hashes or the required artifact matrix do not pass.
+
+The builder does not discover or invent the source versions and commits, build installers, sign or notarise files, test installation, upload artifacts, create tags or publish releases. The supplied source metadata must come from the actual release build process. A generated manifest proves the identity and integrity of the supplied files; it does not prove that the installers install or run correctly.
+
+
 ## Install and run
 
 Use **Node.js 26.13.1**. The package is private and is not published to npm.
