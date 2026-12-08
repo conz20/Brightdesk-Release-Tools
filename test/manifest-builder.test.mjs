@@ -42,7 +42,7 @@ async function createValidInputFixture() {
     repositories.push({
       name: project,
       version: "0.1.0",
-      commit: SOURCE_COMMIT,
+      buildSource: { repository: "conz20/Brightdesk-suite", commit: SOURCE_COMMIT },
       artifacts
     });
   }
@@ -80,6 +80,12 @@ test("creates a complete 11-repository manifest from the actual 66 artifact file
     assert.equal(report.expectedArtifactCount, 66);
     assert.equal(report.manifestArtifactCount, 66);
     assert.equal(report.verifiedArtifactCount, 66);
+
+    assert.deepEqual(manifest.repositories[0].buildSource, {
+      repository: "conz20/Brightdesk-suite",
+      commit: SOURCE_COMMIT
+    });
+    assert.ok(manifest.repositories.every(repository => repository.buildSource.commit === SOURCE_COMMIT));
 
     const first = manifest.repositories[0].artifacts[0];
     const bytes = await readFile(join(artifactsDirectory, first.file));
@@ -158,10 +164,24 @@ test("rejects missing, duplicate and unsupported artifact formats", async () => 
 test("rejects malformed source metadata and undeclared properties", async () => {
   await withFixture(async ({ input, artifactsDirectory }) => {
     const badCommit = structuredClone(input);
-    badCommit.repositories[0].commit = "not-a-commit";
+    badCommit.repositories[0].buildSource.commit = "not-a-commit";
     await assert.rejects(
       createReleaseManifest(badCommit, { artifactsDirectory }),
-      /40-character Git commit SHA/i
+      /buildSource.commit must be a 40-character Git commit SHA/i
+    );
+
+    const badSourceRepository = structuredClone(input);
+    badSourceRepository.repositories[0].buildSource.repository = "missing-owner";
+    await assert.rejects(
+      createReleaseManifest(badSourceRepository, { artifactsDirectory }),
+      /buildSource.repository must be a GitHub owner\/repository name/i
+    );
+
+    const missingBuildSource = structuredClone(input);
+    delete missingBuildSource.repositories[0].buildSource;
+    await assert.rejects(
+      createReleaseManifest(missingBuildSource, { artifactsDirectory }),
+      /buildSource must be a JSON object/i
     );
 
     const badVersion = structuredClone(input);
