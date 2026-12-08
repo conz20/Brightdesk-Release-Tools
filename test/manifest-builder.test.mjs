@@ -317,6 +317,25 @@ test("CLI refuses to write its generated manifest into the artifact directory", 
   });
 });
 
+test("CLI does not overwrite or delete an existing manifest output", async () => {
+  await withFixture(async ({ input, artifactsDirectory, root }) => {
+    const inputPath = join(root, "release-manifest-input.json");
+    const outputPath = join(root, "release-manifest.json");
+    const existingContent = "{\\"owner\\":\\"keep-this-file\\"}\\n";
+    await writeFile(inputPath, JSON.stringify(input, null, 2));
+    await writeFile(outputPath, existingContent);
+
+    const cliPath = fileURLToPath(new URL("../scripts/release-manifest-builder.mjs", import.meta.url));
+    const result = spawnSync(process.execPath, [cliPath, inputPath, artifactsDirectory, outputPath], {
+      encoding: "utf8"
+    });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /already exists/i);
+    assert.equal(await readFile(outputPath, "utf8"), existingContent);
+  });
+});
+
 test("CLI reports usage and exits with status 2 when its arguments are missing", () => {
   const cliPath = fileURLToPath(new URL("../scripts/release-manifest-builder.mjs", import.meta.url));
   const result = spawnSync(process.execPath, [cliPath], { encoding: "utf8" });
