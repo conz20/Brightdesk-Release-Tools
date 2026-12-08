@@ -12,6 +12,7 @@ const ARTIFACT_BY_PAIR = new Map(
 );
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
+const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
 const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
 
 function requireObject(value, label, allowedKeys) {
@@ -83,8 +84,8 @@ function validateInput(input) {
   const filenames = new Set();
 
   for (const repository of input.repositories) {
-    requireObject(repository, "Repository input", ["name", "version", "commit", "artifacts"]);
-    const { name, version, commit, artifacts } = repository;
+    requireObject(repository, "Repository input", ["name", "version", "buildSource", "artifacts"]);
+    const { name, version, buildSource, artifacts } = repository;
     if (typeof name !== "string" || !PROJECT_SET.has(name)) {
       throw new Error(`Unknown Brightdesk repository: ${String(name)}`);
     }
@@ -92,8 +93,12 @@ function validateInput(input) {
     if (typeof version !== "string" || !SEMVER.test(version)) {
       throw new Error(`${name} version must be a valid semantic version.`);
     }
-    if (typeof commit !== "string" || !COMMIT_SHA.test(commit)) {
-      throw new Error(`${name} commit must be a 40-character Git commit SHA.`);
+    requireObject(buildSource, `${name} buildSource`, ["repository", "commit"]);
+    if (typeof buildSource.repository !== "string" || !BUILD_SOURCE_REPOSITORY.test(buildSource.repository)) {
+      throw new Error(`${name} buildSource.repository must be a GitHub owner/repository name.`);
+    }
+    if (typeof buildSource.commit !== "string" || !COMMIT_SHA.test(buildSource.commit)) {
+      throw new Error(`${name} buildSource.commit must be a 40-character Git commit SHA.`);
     }
     if (!Array.isArray(artifacts) || artifacts.length !== REQUIRED_ARTIFACTS.length) {
       throw new Error(`${name} must contain exactly ${REQUIRED_ARTIFACTS.length} artifacts.`);
@@ -121,7 +126,7 @@ function validateInput(input) {
       const pair = `${specification.platform}/${specification.format}`;
       if (!artifactMap.has(pair)) throw new Error(`${name} is missing required artifact ${pair}.`);
     }
-    repositories.set(name, { name, version, commit, artifacts: artifactMap });
+    repositories.set(name, { name, version, buildSource: { repository: buildSource.repository, commit: buildSource.commit }, artifacts: artifactMap });
   }
 
   for (const name of EXPECTED_PROJECTS) {
@@ -233,7 +238,7 @@ export async function createReleaseManifest(input, { artifactsDirectory, openArt
     repositories.push({
       name: source.name,
       version: source.version,
-      commit: source.commit,
+      buildSource: source.buildSource,
       artifacts
     });
   }
