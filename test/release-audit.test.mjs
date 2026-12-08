@@ -41,7 +41,7 @@ async function createValidFixture() {
     repositories.push({
       name: project,
       version: "0.1.0",
-      commit: SOURCE_COMMIT,
+      buildSource: { repository: "conz20/Brightdesk-suite", commit: SOURCE_COMMIT },
       artifacts
     });
   }
@@ -79,6 +79,22 @@ test("accepts all ten products plus the Suite with the full expected artifact ma
   });
 });
 
+test("rejects missing or malformed build-source metadata", async () => {
+  await withFixture(async ({ manifest }) => {
+    delete manifest.repositories[0].buildSource;
+    let report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message => message.includes("buildSource must be a JSON object")));
+
+    manifest.repositories[0].buildSource = { repository: "not-a-repository", commit: SOURCE_COMMIT };
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message => message.includes("buildSource.repository")));
+
+    manifest.repositories[0].buildSource = { repository: "conz20/Brightdesk-suite", commit: "bad" };
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message => message.includes("buildSource.commit")));
+  });
+});
+
 test("does not report success when the artifact directory is omitted", async () => {
   await withFixture(async ({ manifest }) => {
     const report = await auditReleaseManifest(manifest);
@@ -106,7 +122,7 @@ test("reports missing projects and missing platform artifacts", async () => {
 
 test("rejects unknown projects, duplicate repositories, invalid source commits and unsupported formats", async () => {
   await withFixture(async ({ manifest }) => {
-    manifest.repositories[0].commit = "not-a-commit";
+    manifest.repositories[0].buildSource.commit = "not-a-commit";
     manifest.repositories[1].name = "Brightdesk-Unknown";
     manifest.repositories.push({ ...manifest.repositories[2] });
     manifest.repositories[3].artifacts[0].format = "portable-executable";
@@ -114,7 +130,7 @@ test("rejects unknown projects, duplicate repositories, invalid source commits a
     const report = await auditReleaseManifest(manifest);
 
     assert.equal(report.ok, false);
-    assert.ok(report.errors.some((message) => message.includes("commit")));
+    assert.ok(report.errors.some((message) => message.includes("buildSource.commit")));
     assert.ok(report.errors.some((message) => message.includes("Brightdesk-Unknown")));
     assert.ok(report.errors.some((message) => message.toLowerCase().includes("duplicate repository")));
     assert.ok(report.errors.some((message) => message.includes("unsupported artifact")));
@@ -192,6 +208,11 @@ test("rejects undeclared properties at manifest, repository and artifact levels"
     assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite contains unsupported property: unreviewed")));
 
     delete manifest.repositories[0].unreviewed;
+    manifest.repositories[0].buildSource.unreviewed = true;
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite buildSource contains unsupported property: unreviewed")));
+
+    delete manifest.repositories[0].buildSource.unreviewed;
     manifest.repositories[0].artifacts[0].signature = { algorithm: "sha256" };
     report = await auditReleaseManifest(manifest);
     assert.ok(report.errors.some((message) => message.includes("Brightdesk-suite artifact contains unsupported property: signature")));
@@ -345,6 +366,12 @@ test("CLI rejects a symbolic-link manifest before reading it", async (t) => {
 test("release manifest filename schema rejects names the auditor considers unsafe", async () => {
   const schemaPath = fileURLToPath(new URL("../schemas/release-manifest.schema.json", import.meta.url));
   const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const sourceRepositoryPattern = new RegExp(schema.$defs.repository.properties.buildSource.properties.repository.pattern);
+  const sourceCommitPattern = new RegExp(schema.$defs.repository.properties.buildSource.properties.commit.pattern);
+  assert.equal(sourceRepositoryPattern.test("conz20/Brightdesk-suite"), true);
+  assert.equal(sourceRepositoryPattern.test("not-a-repository"), false);
+  assert.equal(sourceCommitPattern.test(SOURCE_COMMIT), true);
+  assert.equal(sourceCommitPattern.test("bad"), false);
   const filenamePattern = new RegExp(schema.$defs.artifact.properties.file.pattern);
   const invalidFilenames = [
     "CON.exe",
