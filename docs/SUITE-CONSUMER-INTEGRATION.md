@@ -62,6 +62,23 @@ Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-dir
 
 PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and every target version from the Suite root `package.json` version actually used by the current build. The current product verifier also compares product artifact filenames with that root version. It must not fill any field from guessed values or a floating repository tip.
 
+## Blocking artifact-layout mismatch in Suite PR #179
+
+A source review of the exact Suite PR #179 head (`3916cf116f9ee16af42f02573b7e15c509276c70`) found a mismatch between product build output, product verification and platform artifact upload. This is a release-blocking integration prerequisite; it has not been changed in this documentation PR.
+
+- `electron-builder.app.config.js` sets each product's output directory to `release/apps/<appId>` (for example, `release/apps/pages`).
+- `scripts/verify-product-artifacts.js` searches for each product under `release/apps/org.brightdesk.<applicationId>` (for example, `release/apps/org.brightdesk.pages`). Those paths do not match the configured builder output paths.
+- `.github/workflows/build-release.yml` uploads only `release/<platform>/**` for each platform. The product output directories are outside those platform folders, and the collector later downloads only those platform artifacts. The combined bundle therefore cannot be assumed to contain the ten products' 60 installer files.
+
+Until this is corrected in the Suite release workflow, product verification cannot reliably find the configured outputs, and the collector cannot receive the complete 66-file bundle required by Release Tools. Before adding the manifest gate, a separate reviewed Suite change must:
+
+1. Define one canonical product-output path and use it consistently in the builder and verifier.
+2. Place or copy the verified product installers into the platform artifact upload paths, or upload a separate product artifact that the collector explicitly downloads.
+3. Verify all ten products and all six formats against the actual files on each platform, then confirm the assembled collector bundle contains exactly the 66 installer files plus any separately handled metadata.
+4. Run a test against the real generated directory structure so the workflow cannot pass while omitting product installers.
+
+Do not work around this by weakening the 66-file requirement, by treating missing files as optional, or by generating manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
+
 ## Private repository access
 
 Release Tools is a private repository and the Suite repository is public. The Suite collector must therefore use a narrowly scoped, short-lived GitHub App installation token to read the approved Release Tools revision.
