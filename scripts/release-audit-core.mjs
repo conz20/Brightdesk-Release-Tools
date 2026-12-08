@@ -205,6 +205,8 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
 
     if (typeof repository.version !== "string" || !SEMVER.test(repository.version)) {
       errors.push(`${name} version must be a valid semantic version`);
+    } else if (typeof manifest?.releaseVersion === "string" && repository.version !== manifest.releaseVersion) {
+      errors.push(`${name} version must match releaseVersion ${manifest.releaseVersion}`);
     }
     const buildSource = repository.buildSource;
     if (!buildSource || typeof buildSource !== "object" || Array.isArray(buildSource)) {
