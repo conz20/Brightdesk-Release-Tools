@@ -25,7 +25,7 @@ The current Release Tools v1 schema at `schemas/release-manifest.schema.json` ex
 - Pages, Sheets, Decks, Notes and Database
 - Forms, Lists, Planner, To Do and Workspace
 
-Each record must contain its actual version, its actual 40-character source commit SHA, and exactly six artifact records. The full bundle therefore contains 66 required files:
+Each release-target record must contain its own version, a `buildSource` object naming the actual GitHub repository and exact 40-character commit that produced it, and exactly six artifact records. The full bundle therefore contains 66 required files:
 
 | Platform | Required file types |
 |---|---|
@@ -35,17 +35,19 @@ Each record must contain its actual version, its actual 40-character source comm
 
 Each artifact record must describe the file that was actually produced: its relative filename, positive byte size and SHA-256 digest. The audit must run on the final collected files, not on synthetic fixtures or expected filenames alone.
 
-### Source-version and commit mapping is a prerequisite
+### Build-source provenance rule
 
-The current Suite release workflow checks out one exact Suite commit and builds the ten product installers from the product copies contained in that Suite checkout. The product artifact verifier also derives product artifact filenames from the Suite root package version. This establishes which Suite source snapshot was built; it does not, by itself, establish the independent source commit and version of each standalone product repository.
+The Suite workflow checks out one exact Suite commit (`github.sha`) and runs the root Suite and embedded-product build scripts from that checkout. `scripts/build-apps.js` builds all ten product targets by invoking `scripts/build-app.js`; the embedded workspaces and their shared build inputs therefore come from the same Suite source snapshot.
 
-Do not fill the ten product records with guessed repository-tip SHAs, stale README references, or unverified release versions. Before integration, the owner must approve a source-provenance rule that makes the manifest truthful. In particular, decide whether the manifest describes the exact Suite-contained source snapshot used for each embedded product, or whether the build must consume separately pinned product-repository commits. Record the exact input commit and version for every named record according to that decision. If the existing schema's meaning is not sufficient to represent the approved rule without ambiguity, revise and test the schema before consumer adoption.
+For this workflow, every one of the 11 release-target records must set `buildSource.repository` to `conz20/Brightdesk-suite` and `buildSource.commit` to the exact `github.sha` checked out for that run. The `version` field remains the actual version of each target. Do not substitute a standalone product repository's latest SHA: that separate repository tip did not produce these embedded-workspace installers. This rule records what the workflow actually builds; it does not claim that the embedded product files are identical to the latest standalone product repositories.
 
-### Manifest production is not implemented yet
+The Release Tools auditor validates the shape of the repository name and commit SHA but does not query GitHub to prove that a repository or commit exists. The trusted Suite collector must supply the exact workflow checkout SHA, not a floating branch tip.
 
-The current Release Tools command `npm run audit -- <release-manifest.json> <artifact-directory>` reads and validates a supplied manifest and artifact directory. It does not create the manifest or discover the source commits and versions.
+### Manifest production is implemented but not integrated
 
-A consumer integration therefore needs a deliberate manifest-production step, or a reviewed input contract that supplies all 11 source records and the six artifact paths per record. The producer must calculate sizes and SHA-256 values from the completed bundle; it must not manufacture values from filenames, reuse an earlier release manifest, or silently substitute missing files. Keep manifest generation deterministic and test it using temporary fixture files before using it on a real candidate bundle.
+Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-directory> <output-manifest.json>`. The builder accepts explicit target versions, `buildSource.repository` and `buildSource.commit` values, plus the six artifact filenames per target. It calculates byte sizes and SHA-256 digests from the actual files, then runs the read-only auditor against the generated manifest before writing it.
+
+PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and each target's version from the version metadata actually used by its build. It must not fill any field from guessed values or a floating repository tip.
 
 ## Private repository access
 
@@ -67,7 +69,7 @@ The existing Assets monitor demonstrates the use of a GitHub App for read-only p
 A later Suite integration pull request is ready for review only when all of the following are true:
 
 1. It is based on the approved owner-gated Suite release workflow and changes only the required consumer integration files and tests.
-2. The provenance rule for the Suite and all ten products is explicit, approved and backed by the exact source checkouts and versions used by the build.
+2. Each of the 11 records uses `buildSource.repository = conz20/Brightdesk-suite` and the exact checked-out `github.sha`; each target's version is derived from its actual release metadata.
 3. Manifest production emits one valid v1 record for each of the 11 approved deliverables and six distinct required artifact formats for each record.
 4. The generated manifest's 66 artifact entries point to the final collected files and contain sizes and SHA-256 digests calculated from those files.
 5. The Release Tools checkout uses a pinned reviewed revision and short-lived, read-only App access confined to the collector job.
@@ -80,7 +82,7 @@ A later Suite integration pull request is ready for review only when all of the 
 
 - Release Tools PR #10 proposes Node.js 26.14.0 and has separate exact-head validation evidence, but remains draft and unmerged. Its own repository Actions job failed before runner allocation, with no steps recorded. Do not describe that failed job as a source-test failure or claim the PR has been merged. Use an accepted Release Tools revision for production integration.
 - Suite PR #179 is the active owner-gating change for the release workflow. Avoid overlapping edits until its status is resolved.
-- The source-provenance rule and manifest-production mechanism are not yet implemented or approved.
+- The build-source provenance rule is established from the inspected workflow. The required generator is in Release Tools PR #12, which remains draft and unmerged; the consumer must wait for an accepted revision.
 - The Suite collector's private App access is not yet confirmed.
 - No actual 66-file release bundle has been audited by this tool, and no platform install, upgrade, repair, uninstall, signature or notarisation acceptance is claimed here.
 
