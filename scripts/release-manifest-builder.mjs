@@ -93,6 +93,9 @@ function validateInput(input) {
     if (typeof version !== "string" || !SEMVER.test(version)) {
       throw new Error(`${name} version must be a valid semantic version.`);
     }
+    if (version !== input.releaseVersion) {
+      throw new Error(`${name} version must match releaseVersion ${input.releaseVersion}.`);
+    }
     requireObject(buildSource, `${name} buildSource`, ["repository", "commit"]);
     if (typeof buildSource.repository !== "string" || !BUILD_SOURCE_REPOSITORY.test(buildSource.repository)) {
       throw new Error(`${name} buildSource.repository must be a GitHub owner/repository name.`);
