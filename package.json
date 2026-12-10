@@ -2,13 +2,14 @@
   "name": "brightdesk-release-tools",
   "version": "0.1.0",
   "private": true,
-  "description": "Read-only release manifest and artifact verification for Brightdesk.",
+  "description": "Release manifest generation and installer-artifact verification for Brightdesk.",
   "type": "module",
   "engines": {
     "node": "26.13.1"
   },
   "scripts": {
     "test": "node --test",
-    "audit": "node scripts/release-audit.mjs"
+    "audit": "node scripts/release-audit.mjs",
+    "manifest:create": "node scripts/release-manifest-builder.mjs"
   }
 }
