@@ -144,7 +144,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 [CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
-- Verifies Node.js is exactly `26.14.0`.
+- Verifies Node.js is exactly `26.13.1` on the current main baseline.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
