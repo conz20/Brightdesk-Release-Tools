@@ -1,7 +1,7 @@
 # First consumer integration: Brightdesk Suite
 
 **Status:** integration design and acceptance contract only  
-**Reviewed:** 8 December 2026  
+**Reviewed:** 12 December 2026  
 **Intended consumer:** `conz20/Brightdesk-suite`  
 **Purpose:** prepare a safe, evidence-backed first use of the Release Tools auditor in the Suite installer workflow
 
