@@ -24,25 +24,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js 26.13.1
+      - name: Set up Node.js 26.14.0
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
           package-manager-cache: false
 
       - name: Verify Node.js version
-        run: test "$(node --version)" = "v26.13.1"
+        run: test "$(node --version)" = "v26.14.0"
 
       - name: Check JavaScript syntax
         run: |
           node --check scripts/release-audit-core.mjs
           node --check scripts/release-audit.mjs
           node --check scripts/release-manifest-builder.mjs
+          node --check scripts/release-signature.mjs
+          node --check scripts/sign-release-manifest.mjs
 
       - name: Validate release manifest schemas
         run: |
           node -e 'JSON.parse(require("node:fs").readFileSync("schemas/release-manifest.schema.json", "utf8"))'
           node -e 'JSON.parse(require("node:fs").readFileSync("schemas/release-manifest-input.schema.json", "utf8"))'
+          node -e 'JSON.parse(require("node:fs").readFileSync("schemas/release-manifest-signature.schema.json", "utf8"))'
 
       - name: Run release audit tests
         run: npm test
