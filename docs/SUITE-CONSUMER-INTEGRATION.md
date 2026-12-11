@@ -1,11 +1,11 @@
 # First consumer integration: Brightdesk Suite
 
-**Status:** integration design and acceptance contract only  
+**Status:** Suite runtime consumer integration is in draft PR #185; release-workflow collector integration remains an acceptance contract.  
 **Reviewed:** 12 December 2026  
 **Intended consumer:** `conz20/Brightdesk-suite`  
 **Purpose:** prepare a safe, evidence-backed first use of the Release Tools auditor in the Suite installer workflow
 
-This document does not claim that the auditor has been integrated, that a release bundle has passed the auditor, or that any installer has been built, signed, installed or published. It records the verified integration point and the prerequisites that must be resolved before a consumer workflow is changed.
+This document does not claim that the Release Tools auditor is wired into the Suite collector, that a release bundle has passed the auditor, or that any installer has been built, signed, installed or published. Suite PR #185 now adds a draft main-process consumer for signed-catalogue verification and persistent anti-replay state; the collector and signing workflow integration described here remains outstanding.
 
 ## Recommended integration point
 
@@ -74,9 +74,9 @@ The later Suite consumer integration must feed this builder exact metadata from 
 
 Draft Release Tools PR #16 adds the detached Ed25519 signer. It must run only after the 66 real installer files have passed the artifact audit and the manifest has been generated. Its private key input is limited to a protected GitHub Actions secret and must never be logged, uploaded or included in customer software.
 
-Draft Common-Libs PR #23 adds the reusable exact-byte Ed25519 verifier. Draft Suite PR #185 vendors the pinned verifier and validates the signed hierarchical Release Tools v1 manifest in a trusted main-process module. These PRs are not merged or production-approved. The Suite must bundle only the owner-reviewed public key; the private key belongs only in the protected release workflow.
+Draft Common-Libs PR #23 adds the reusable exact-byte Ed25519 verifier. Draft Suite PR #185 vendors the pinned verifier, validates the signed hierarchical Release Tools v1 manifest in a trusted main-process module, and adds a main-process client that checks the official latest Suite GitHub Release for the manifest and detached signature assets. These PRs are not merged or production-approved. The Suite's bundled public-key allow-list is deliberately empty; the Suite client returns not-configured without making a network request until the owner approves and pins a public key. The private key belongs only in the protected release workflow.
 
-The runtime must verify the signature over the exact manifest bytes before trusting any fields, then validate the 11 repository / 66 artifact structure and compare the signed release version with its installed and previously accepted stable version. Persist anti-downgrade state; a valid signature alone does not prove freshness or prevent replay of an older signed catalogue. Any deliberate downgrade requires a separate, explicit customer action and an accepted recovery path.
+The runtime must verify the signature over the exact manifest bytes before trusting any fields, then validate the 11 repository / 66 artifact structure and compare the signed release version with its installed and previously accepted stable version. Suite PR #185 now adds a bounded persistent store in the per-user application-data directory: it atomically saves the highest accepted stable version and fails closed on malformed, oversized, non-regular or symbolic-link state. A valid signature alone does not prove freshness or prevent replay of an older signed catalogue. Any deliberate downgrade requires a separate, explicit customer action and an accepted recovery path.
 
 Until the production public key is reviewed and bundled, and the protected Actions secret is provisioned by the repository owner, no production release can be signed or trusted. Do not create or modify that secret as part of this consumer change.
 
@@ -134,7 +134,7 @@ A later Suite integration pull request is ready for review only when all of the 
 - Release Tools PR #12 is merged. The canonical Release Tools v1 manifest builder and read-only 66-file auditor are implemented on main.
 - Release Tools PR #16 is a draft adding the Ed25519 signing command and signature envelope. Its first exact-head CI attempt failed before a runner was assigned (runner_id 0, no runner name and no steps); source tests were not run. PR #10 separately proposes the Node.js 26.14.0 upgrade, so the two drafts must be reconciled to avoid duplicate toolchain edits.
 - Common-Libs PR #23 is a draft adding the exact-byte Ed25519 verifier. Its Actions attempt also failed before any steps ran because no runner was assigned. Its tests remain not verified.
-- Suite PR #185 is a draft consumer-side trust module pinned to the Common-Libs PR #23 branch commit. It validates the canonical hierarchical v1 manifest and its 66 package records; it does not yet contain the production public key, connect the release manager UI, or enable Install/Update actions. Its earlier test attempt exposed two test-fixture mistakes; both fixtures were corrected on the latest head, and fresh exact-head verification is pending.
+- Suite PR #185 is an open draft pinned to the Common-Libs PR #23 branch commit. Its current head is `de7b19a390f53706eac9fc7e81db4369b9b116fa`. It validates the canonical hierarchical v1 manifest and 66 package records, adds the persistent anti-replay store and main-process latest-release client, and exposes a manual signed-catalogue check in the Apps screen. Its production public-key allow-list remains empty, and package download, hash verification, install/update/uninstall actions are not enabled. On this exact head, the quality gate and README freshness checks passed; Suite CI was pending and the Rust Node-API workflow was still in progress at the last checkpoint. A prior test attempt failed only because one assertion's expected error wording did not match the correct rejection; that assertion was corrected on this head.
 - Brightdesk-AI PR #78 adds internal release-integrity guidance only. It must never be included in customer apps or used as a runtime dependency.
 - Suite PR #143 remains an open, older draft proposing product-repository source builds and an integrated lifecycle manager. It introduces a flat manifest shape that must be reconciled with Release Tools v1, and must be rebased/rebuilt on current main before it is considered.
 - The Suite collector's short-lived, read-only GitHub App access to all ten product repositories is required only when the separate product-repository source pipeline is accepted. Its current availability must be confirmed by the repository owner; do not read or change secret values.
