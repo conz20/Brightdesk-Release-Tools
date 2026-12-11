@@ -4,7 +4,7 @@
   "private": true,
   "description": "Release manifest generation, installer-artifact verification and detached signing for Brightdesk.",
   "type": "module",
-  "engines": { "node": "26.14.0" },
+  "engines": { "node": "26.13.1" },
   "scripts": {
     "test": "node --test",
     "audit": "node scripts/release-audit.mjs",
