@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for release-manifest generation and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This repository provides a manifest generator and a read-only artifact-integrity auditor. It is not an installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
+> **Reviewed: 12 December 2026.** The release manifest generator and read-only artifact auditor remain on `main`. Draft [PR #16](https://github.com/conz20/Brightdesk-Release-Tools/pull/16) adds an Ed25519 detached-signature tool for the completed manifest and aligns CI with Node.js 26.14.0. The signing implementation is not merged or production-approved until exact-head CI, the Common-Libs verifier dependency, Suite runtime verification and protected-key provisioning are complete. No release has been signed or published by this work.
 
 ## Customer product scope
 
@@ -36,6 +36,21 @@ The current implementation provides:
 - Artifact-directory root checks; rejection of symbolic links, directories and other non-regular entries; and no-follow file opens with device/inode/type/size checks to detect replacement during verification.
 - Machine-readable JSON output with project, artifact and verification counts plus actionable errors.
 - A read-only command-line audit. It does not create or modify release artifacts, build installers, sign, notarise, upload, tag, publish, deploy or promote releases.
+
+## Ed25519 detached signing
+
+Draft PR #16 adds a separate signing operation after the existing 66-artifact manifest and package audit:
+
+- Sign the exact manifest bytes with Ed25519.
+- Create a detached JSON envelope defined by `schemas/release-manifest-signature.schema.json`.
+- Read the private key only from the protected `BRIGHTDESK_RELEASE_SIGNING_PRIVATE_KEY` Actions secret.
+- Self-verify the signature using the pinned Common-Libs verifier.
+- Refuse non-regular or changing manifest input, invalid keys, oversized files and existing signature outputs.
+- Never print or commit key material.
+
+The customer Suite will bundle only the public key. The release signature helper is tested with throwaway in-memory keys; it does not create or modify production secrets.
+
+Signing is documented in [RELEASE_MANIFEST_SIGNING.md](docs/RELEASE_MANIFEST_SIGNING.md). It does not replace the existing read-only artifact audit and does not publish a release.
 
 ## Required artifact matrix
 
