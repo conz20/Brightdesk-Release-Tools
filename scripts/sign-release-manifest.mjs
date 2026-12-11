@@ -46,21 +46,27 @@ async function readManifestBytes(path) {
 async function writeNewSignature(path, bytes) {
   let handle;
   let created = false;
+  let writeError = null;
   try {
     handle = await open(path, "wx", 0o644);
     created = true;
     await handle.writeFile(bytes);
     await handle.sync();
   } catch (error) {
+    writeError = error;
+  } finally {
+    if (handle) await handle.close();
+  }
+
+  if (writeError) {
+    // Close the handle before cleanup so the same failure path works on Windows.
     if (created) {
       try { await unlink(path); } catch {}
     }
-    if (error.code === "EEXIST") {
+    if (writeError.code === "EEXIST") {
       throw new Error("Refusing to replace an existing release signature file.");
     }
-    throw error;
-  } finally {
-    if (handle) await handle.close();
+    throw writeError;
   }
 }
 
