@@ -2,7 +2,7 @@
 
 Private engineering infrastructure for release-manifest generation and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 12 December 2026.** The release manifest generator and read-only artifact auditor remain on `main`. Draft [PR #16](https://github.com/conz20/Brightdesk-Release-Tools/pull/16) adds an Ed25519 detached-signature tool for the completed manifest and aligns CI with Node.js 26.14.0. The signing implementation is not merged or production-approved until exact-head CI, the Common-Libs verifier dependency, Suite runtime verification and protected-key provisioning are complete. No release has been signed or published by this work.
+> **Reviewed: 12 December 2026.** The release manifest generator and read-only artifact auditor remain on `main`. Draft [PR #16](https://github.com/conz20/Brightdesk-Release-Tools/pull/16) adds an Ed25519 detached-signature tool for the completed manifest. The separate [PR #10](https://github.com/conz20/Brightdesk-Release-Tools/pull/10) owns the Node.js 26.14.0 runtime upgrade. The signing implementation is not merged or production-approved until exact-head CI, the Common-Libs verifier dependency, Suite runtime verification and protected-key provisioning are complete. No release has been signed or published by this work.
 
 ## Customer product scope
 
@@ -105,7 +105,7 @@ The builder does not discover or invent installer versions or build-source commi
 
 ## Install and run
 
-Use **Node.js 26.14.0 LTS**. The package is private and is not published to npm.
+Use **Node.js 26.13.1** on the current main baseline. The separate PR #10 proposes the approved Node.js 26.14.0 LTS upgrade; this signing PR does not duplicate that toolchain change. The package is private and is not published to npm.
 
 From the repository root:
 
@@ -202,4 +202,4 @@ Until a consumer integration is approved, the existing Suite and product release
 
 ## Current development runtime
 
-The current Release Tools validation runtime in this draft is **Node.js 26.14.0 LTS**. The November 2026 CI result above used Node.js 26.13.1 and remains historical evidence only; it does not validate this draft or its newer runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+The current main baseline remains **Node.js 26.13.1** until PR #10 is accepted. The November 2026 CI result above used that same baseline and remains historical evidence only; it does not validate the unmerged signing changes in this PR. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
