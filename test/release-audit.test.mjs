@@ -16,9 +16,9 @@ const SOURCE_COMMIT = "a".repeat(40);
 
 function minimumOsFor(platform) {
   return ({
-    "windows-x64": "TEST Windows 10",
-    "macos-universal": "TEST macOS 12",
-    "linux-x64": "TEST Linux 22.04"
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
   })[platform];
 }
 
@@ -109,10 +109,10 @@ test("rejects missing and inconsistent minimum OS values in signed artifact meta
     const missing = structuredClone(manifest);
     delete missing.repositories[0].artifacts[0].minimumOsVersion;
     let report = await auditReleaseManifest(missing, { artifactsDirectory });
-    assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be explicit")));
+    assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be a numeric dotted OS version")));
 
     const inconsistent = structuredClone(manifest);
-    inconsistent.repositories[1].artifacts[0].minimumOsVersion = "TEST Windows 11";
+    inconsistent.repositories[1].artifacts[0].minimumOsVersion = "10.0.22631";
     report = await auditReleaseManifest(inconsistent, { artifactsDirectory });
     assert.ok(report.errors.some(message => message.includes("same minimumOsVersion")));
   });
