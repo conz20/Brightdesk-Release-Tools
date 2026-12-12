@@ -16,6 +16,14 @@ import { createReleaseManifest } from "../scripts/release-manifest-builder.mjs";
 const SOURCE_COMMIT = "a".repeat(40);
 const CREATED_AT = "2026-12-08T10:00:00Z";
 
+function minimumOsFor(platform) {
+  return ({
+    "windows-x64": "TEST Windows 10",
+    "macos-universal": "TEST macOS 12",
+    "linux-x64": "TEST Linux 22.04"
+  })[platform];
+}
+
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -36,7 +44,8 @@ async function createValidInputFixture() {
       artifacts.push({
         platform: specification.platform,
         format: specification.format,
-        file
+        file,
+        minimumOsVersion: minimumOsFor(specification.platform)
       });
     }
     repositories.push({
@@ -88,6 +97,7 @@ test("creates a complete 11-repository manifest from the actual 66 artifact file
     assert.ok(manifest.repositories.every(repository => repository.buildSource.commit === SOURCE_COMMIT));
 
     const first = manifest.repositories[0].artifacts[0];
+    assert.equal(first.minimumOsVersion, minimumOsFor(first.platform));
     const bytes = await readFile(join(artifactsDirectory, first.file));
     assert.equal(first.sizeBytes, bytes.byteLength);
     assert.equal(first.sha256, sha256(bytes));
@@ -132,6 +142,31 @@ test("rejects missing, duplicate and unknown repositories before creating a mani
     await assert.rejects(
       createReleaseManifest(unknown, { artifactsDirectory }),
       /unknown Brightdesk repository/i
+    );
+  });
+});
+
+test("requires explicit consistent minimum OS metadata for all platform artifacts", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    const missing = structuredClone(input);
+    delete missing.repositories[0].artifacts[0].minimumOsVersion;
+    await assert.rejects(
+      createReleaseManifest(missing, { artifactsDirectory }),
+      /minimumOsVersion must be explicit/i
+    );
+
+    const empty = structuredClone(input);
+    empty.repositories[0].artifacts[0].minimumOsVersion = "  ";
+    await assert.rejects(
+      createReleaseManifest(empty, { artifactsDirectory }),
+      /minimumOsVersion must be explicit/i
+    );
+
+    const inconsistent = structuredClone(input);
+    inconsistent.repositories[0].artifacts[1].minimumOsVersion = "TEST macOS 13";
+    await assert.rejects(
+      createReleaseManifest(inconsistent, { artifactsDirectory }),
+      /same minimumOsVersion/i
     );
   });
 });
