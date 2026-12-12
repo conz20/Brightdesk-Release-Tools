@@ -18,9 +18,9 @@ const CREATED_AT = "2026-12-08T10:00:00Z";
 
 function minimumOsFor(platform) {
   return ({
-    "windows-x64": "TEST Windows 10",
-    "macos-universal": "TEST macOS 12",
-    "linux-x64": "TEST Linux 22.04"
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
   })[platform];
 }
 
@@ -180,18 +180,18 @@ test("requires explicit consistent minimum OS metadata for all platform artifact
     delete missing.repositories[0].artifacts[0].minimumOsVersion;
     await assert.rejects(
       createReleaseManifest(missing, { artifactsDirectory }),
-      /minimumOsVersion must be explicit/i
+      /minimumOsVersion must be a numeric dotted OS version/i
     );
 
     const empty = structuredClone(input);
     empty.repositories[0].artifacts[0].minimumOsVersion = "  ";
     await assert.rejects(
       createReleaseManifest(empty, { artifactsDirectory }),
-      /minimumOsVersion must be explicit/i
+      /minimumOsVersion must be a numeric dotted OS version/i
     );
 
     const inconsistent = structuredClone(input);
-    inconsistent.repositories[0].artifacts[1].minimumOsVersion = "TEST macOS 13";
+    inconsistent.repositories[0].artifacts[1].minimumOsVersion = "13.1.0";
     await assert.rejects(
       createReleaseManifest(inconsistent, { artifactsDirectory }),
       /same minimumOsVersion/i
