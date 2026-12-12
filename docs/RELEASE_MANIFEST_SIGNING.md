@@ -59,3 +59,12 @@ A valid signature authenticates the document; it does not prove that it is the n
 ## Production readiness
 
 No production private key is included by this PR, and no GitHub secret is created or modified. The signing and verification logic can be tested without one. A customer release remains blocked until the owner securely provisions the protected secret and the corresponding public key is added to the Suite's trusted key set.
+
+
+## Minimum operating-system metadata
+
+Every artifact in Release Manifest v1 carries a required `minimumOsVersion` string. The generator accepts only an explicit numeric dotted version with one to four components. All artifacts for a given platform must use the same value across all eleven release targets. Missing, empty, malformed or inconsistent values fail both generation and the read-only audit.
+
+The Suite owner supplies the values separately for Windows, macOS and Linux kernel in the protected manual release dispatch. Linux's value is the minimum kernel version reported by the supported Electron host-version API; it is not a distribution marketing label. Release Tools does not invent or default these values.
+
+The minimum OS value is included in the exact manifest bytes covered by the Ed25519 signature. A consumer must verify the signature before comparing it with its actual host OS version, and must fail closed if that comparison is unavailable or the host is below the declared minimum.
