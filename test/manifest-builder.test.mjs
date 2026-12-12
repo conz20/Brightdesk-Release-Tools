@@ -146,6 +146,34 @@ test("rejects missing, duplicate and unknown repositories before creating a mani
   });
 });
 
+test("input and output schemas enforce the same numeric minimum OS version contract", async () => {
+  const inputSchema = JSON.parse(await readFile(
+    new URL("../schemas/release-manifest-input.schema.json", import.meta.url),
+    "utf8"
+  ));
+  const outputSchema = JSON.parse(await readFile(
+    new URL("../schemas/release-manifest.schema.json", import.meta.url),
+    "utf8"
+  ));
+
+  for (const schema of [inputSchema, outputSchema]) {
+    const artifact = schema.$defs.artifact;
+    assert.ok(artifact.required.includes("minimumOsVersion"));
+    const pattern = new RegExp(artifact.properties.minimumOsVersion.pattern);
+    for (const value of ["10", "10.0", "10.0.19045", "10.0.19045.4046"]) {
+      assert.equal(pattern.test(value), true, value);
+    }
+    for (const value of ["Windows 10", "Ubuntu 22.04", "01.0", "10..0", "10.0.0.0.1", ""]) {
+      assert.equal(pattern.test(value), false, value);
+    }
+  }
+
+  assert.equal(
+    inputSchema.$defs.artifact.properties.minimumOsVersion.pattern,
+    outputSchema.$defs.artifact.properties.minimumOsVersion.pattern
+  );
+});
+
 test("requires explicit consistent minimum OS metadata for all platform artifacts", async () => {
   await withFixture(async ({ input, artifactsDirectory }) => {
     const missing = structuredClone(input);
