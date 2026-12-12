@@ -10,7 +10,7 @@ const PROJECT_SET = new Set(EXPECTED_PROJECTS);
 const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((artifact) => [`${artifact.platform}/${artifact.format}`, artifact])
 );
-const MINIMUM_OS_VERSION = /^(0|[1-9]\\d*)(?:\\.(0|[1-9]\\d*)){0,3}$/;
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;

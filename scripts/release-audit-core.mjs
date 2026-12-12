@@ -30,7 +30,7 @@ const PROJECT_SET = new Set(EXPECTED_PROJECTS);
 const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((item) => [`${item.platform}/${item.format}`, item])
 );
-const MINIMUM_OS_VERSION = /^(0|[1-9]\\d*)(?:\\.(0|[1-9]\\d*)){0,3}$/;
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
