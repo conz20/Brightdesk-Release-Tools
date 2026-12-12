@@ -100,7 +100,8 @@
         "format",
         "file",
         "sizeBytes",
-        "sha256"
+        "sha256",
+        "minimumOsVersion"
       ],
       "properties": {
         "platform": {
@@ -132,6 +133,13 @@
         "sha256": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "minimumOsVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\\\u0000-\\\\u001f\\\\u007f]+$",
+          "description": "Explicit owner-supplied minimum operating-system version for this artifact's platform."
         }
       }
     }
