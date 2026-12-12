@@ -253,18 +253,18 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
         errors.push(`${name} ${pair} sizeBytes must be a positive safe integer`);
       }
       if (typeof artifact?.sha256 !== "string" || !SHA256.test(artifact.sha256)) {
-        errors.push(\`${name} \${pair} sha256 must be a 64-character hexadecimal digest\`);
+        errors.push(name + " " + pair + " sha256 must be a 64-character hexadecimal digest");
       }
       if (typeof artifact?.minimumOsVersion !== "string"
         || artifact.minimumOsVersion.trim().length === 0
         || artifact.minimumOsVersion.trim().length > 80
         || /[\x00-\x1f\x7f]/.test(artifact.minimumOsVersion)) {
-        errors.push(\`${name} \${pair} minimumOsVersion must be explicit text of 1 to 80 characters\`);
+        errors.push(name + " " + pair + " minimumOsVersion must be explicit text of 1 to 80 characters");
       } else {
         const minimumOsVersion = artifact.minimumOsVersion.trim();
         const previousMinimum = minimumOsByPlatform.get(artifact.platform);
         if (previousMinimum && previousMinimum !== minimumOsVersion) {
-          errors.push(\`All \${artifact.platform} artifacts must use the same minimumOsVersion\`);
+          errors.push("All " + artifact.platform + " artifacts must use the same minimumOsVersion");
         }
         minimumOsByPlatform.set(artifact.platform, minimumOsVersion);
       }
