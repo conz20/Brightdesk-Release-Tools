@@ -11,6 +11,7 @@ const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((artifact) => [`${artifact.platform}/${artifact.format}`, artifact])
 );
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
 const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/;
@@ -113,10 +114,9 @@ function validateInput(input) {
       requireObject(artifact, `${name} artifact input`, ["platform", "format", "file", "minimumOsVersion"]);
       const pair = `${String(artifact.platform)}/${String(artifact.format)}`;
       if (typeof artifact.minimumOsVersion !== "string"
-        || artifact.minimumOsVersion.trim().length === 0
         || artifact.minimumOsVersion.trim().length > 80
-        || /[\\x00-\\x1f\\x7f]/.test(artifact.minimumOsVersion)) {
-        throw new Error(`${name} ${pair} minimumOsVersion must be explicit text of 1 to 80 characters.`);
+        || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion.trim())) {
+        throw new Error(`${name} ${pair} minimumOsVersion must be a numeric dotted OS version.`);
       }
       const minimumOsVersion = artifact.minimumOsVersion.trim();
       const previousMinimum = minimumOsByPlatform.get(artifact.platform);
