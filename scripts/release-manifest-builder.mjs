@@ -82,6 +82,7 @@ function validateInput(input) {
 
   const repositories = new Map();
   const filenames = new Set();
+  const minimumOsByPlatform = new Map();
 
   for (const repository of input.repositories) {
     requireObject(repository, "Repository input", ["name", "version", "buildSource", "artifacts"]);
@@ -109,8 +110,20 @@ function validateInput(input) {
 
     const artifactMap = new Map();
     for (const artifact of artifacts) {
-      requireObject(artifact, `${name} artifact input`, ["platform", "format", "file"]);
+      requireObject(artifact, `${name} artifact input`, ["platform", "format", "file", "minimumOsVersion"]);
       const pair = `${String(artifact.platform)}/${String(artifact.format)}`;
+      if (typeof artifact.minimumOsVersion !== "string"
+        || artifact.minimumOsVersion.trim().length === 0
+        || artifact.minimumOsVersion.trim().length > 80
+        || /[\\u0000-\\u001f\\u007f]/.test(artifact.minimumOsVersion)) {
+        throw new Error(`${name} ${pair} minimumOsVersion must be explicit text of 1 to 80 characters.`);
+      }
+      const minimumOsVersion = artifact.minimumOsVersion.trim();
+      const previousMinimum = minimumOsByPlatform.get(artifact.platform);
+      if (previousMinimum && previousMinimum !== minimumOsVersion) {
+        throw new Error(`All ${artifact.platform} artifacts must use the same minimumOsVersion.`);
+      }
+      minimumOsByPlatform.set(artifact.platform, minimumOsVersion);
       const specification = ARTIFACT_BY_PAIR.get(pair);
       if (!specification) throw new Error(`${name} has unsupported artifact ${pair}.`);
       if (artifactMap.has(pair)) throw new Error(`${name} has duplicate artifact ${pair}.`);
@@ -122,7 +135,12 @@ function validateInput(input) {
       }
       if (filenames.has(artifact.file)) throw new Error(`Duplicate artifact filename: ${artifact.file}`);
       filenames.add(artifact.file);
-      artifactMap.set(pair, { platform: artifact.platform, format: artifact.format, file: artifact.file });
+      artifactMap.set(pair, {
+        platform: artifact.platform,
+        format: artifact.format,
+        file: artifact.file,
+        minimumOsVersion
+      });
     }
 
     for (const specification of REQUIRED_ARTIFACTS) {
@@ -235,7 +253,8 @@ export async function createReleaseManifest(input, { artifactsDirectory, openArt
         format: sourceArtifact.format,
         file: sourceArtifact.file,
         sizeBytes: digest.sizeBytes,
-        sha256: digest.sha256
+        sha256: digest.sha256,
+        minimumOsVersion: sourceArtifact.minimumOsVersion
       });
     }
     repositories.push({
