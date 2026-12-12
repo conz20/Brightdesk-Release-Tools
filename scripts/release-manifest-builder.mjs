@@ -116,6 +116,9 @@ function validateInput(input) {
       const specification = ARTIFACT_BY_PAIR.get(pair);
       if (!specification) throw new Error(`${name} has unsupported artifact ${pair}.`);
       if (artifactMap.has(pair)) throw new Error(`${name} has duplicate artifact ${pair}.`);
+      if (!Object.hasOwn(artifact, "minimumOsVersion")) {
+        throw new Error(`${name} ${pair} minimumOsVersion is required.`);
+      }
       if (typeof artifact.minimumOsVersion !== "string" || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion)) {
         throw new Error(`${name} ${pair} minimumOsVersion must be a valid numeric OS version.`);
       }
