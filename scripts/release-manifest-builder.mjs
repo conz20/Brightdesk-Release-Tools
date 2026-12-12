@@ -115,7 +115,7 @@ function validateInput(input) {
       if (typeof artifact.minimumOsVersion !== "string"
         || artifact.minimumOsVersion.trim().length === 0
         || artifact.minimumOsVersion.trim().length > 80
-        || /[\\u0000-\\u001f\\u007f]/.test(artifact.minimumOsVersion)) {
+        || /[\\x00-\\x1f\\x7f]/.test(artifact.minimumOsVersion)) {
         throw new Error(`${name} ${pair} minimumOsVersion must be explicit text of 1 to 80 characters.`);
       }
       const minimumOsVersion = artifact.minimumOsVersion.trim();
