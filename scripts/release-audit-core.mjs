@@ -33,6 +33,7 @@ const ARTIFACT_BY_PAIR = new Map(
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 
 const MANIFEST_KEYS = new Set(["schemaVersion", "releaseVersion", "createdAt", "repositories"]);
 const REPOSITORY_KEYS = new Set(["name", "version", "buildSource", "artifacts"]);
@@ -256,11 +257,11 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
         errors.push(name + " " + pair + " sha256 must be a 64-character hexadecimal digest");
       }
       if (typeof artifact?.minimumOsVersion !== "string"
-        || artifact.minimumOsVersion.trim().length === 0
         || artifact.minimumOsVersion.trim().length > 80
-        || /[\x00-\x1f\x7f]/.test(artifact.minimumOsVersion)) {
-        errors.push(name + " " + pair + " minimumOsVersion must be explicit text of 1 to 80 characters");
+        || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion.trim())) {
+        errors.push(name + " " + pair + " minimumOsVersion must be a numeric dotted OS version");
       } else {
+
         const minimumOsVersion = artifact.minimumOsVersion.trim();
         const previousMinimum = minimumOsByPlatform.get(artifact.platform);
         if (previousMinimum && previousMinimum !== minimumOsVersion) {
