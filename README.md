@@ -203,3 +203,8 @@ Until a consumer integration is approved, the existing Suite and product release
 ## Current development runtime
 
 The current main baseline remains **Node.js 26.13.1** until PR #10 is accepted. The November 2026 CI result above used that same baseline and remains historical evidence only; it does not validate the unmerged signing changes in this PR. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+
+
+## Minimum operating-system requirements
+
+Release Manifest v1 requires an explicit numeric minimum OS version on every installer artifact. The owner supplies separate Windows, macOS and Linux-kernel values in the protected release dispatch. The builder and auditor reject missing, invalid or inconsistent platform values. These values are included in the signed manifest; Release Tools does not guess them or provide defaults.
