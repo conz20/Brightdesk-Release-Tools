@@ -12,9 +12,9 @@ import {
 
 function minimumOsFor(platform) {
   return ({
-    "windows-x64": "TEST Windows 10",
-    "macos-universal": "TEST macOS 12",
-    "linux-x64": "TEST Linux 22.04"
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
   })[platform];
 }
 
