@@ -10,6 +10,7 @@ const PROJECT_SET = new Set(EXPECTED_PROJECTS);
 const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((artifact) => [`${artifact.platform}/${artifact.format}`, artifact])
 );
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
@@ -82,6 +83,7 @@ function validateInput(input) {
 
   const repositories = new Map();
   const filenames = new Set();
+  const minimumOsVersions = new Map();
 
   for (const repository of input.repositories) {
     requireObject(repository, "Repository input", ["name", "version", "buildSource", "artifacts"]);
@@ -109,11 +111,22 @@ function validateInput(input) {
 
     const artifactMap = new Map();
     for (const artifact of artifacts) {
-      requireObject(artifact, `${name} artifact input`, ["platform", "format", "file"]);
+      requireObject(artifact, `${name} artifact input`, ["platform", "format", "file", "minimumOsVersion"]);
       const pair = `${String(artifact.platform)}/${String(artifact.format)}`;
       const specification = ARTIFACT_BY_PAIR.get(pair);
       if (!specification) throw new Error(`${name} has unsupported artifact ${pair}.`);
       if (artifactMap.has(pair)) throw new Error(`${name} has duplicate artifact ${pair}.`);
+      if (!Object.hasOwn(artifact, "minimumOsVersion")) {
+        throw new Error(`${name} ${pair} minimumOsVersion is required.`);
+      }
+      if (typeof artifact.minimumOsVersion !== "string" || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion)) {
+        throw new Error(`${name} ${pair} minimumOsVersion must be a valid numeric OS version.`);
+      }
+      if (minimumOsVersions.has(artifact.platform)
+          && minimumOsVersions.get(artifact.platform) !== artifact.minimumOsVersion) {
+        throw new Error(`minimumOsVersion must be consistent for platform ${artifact.platform} across all release artifacts.`);
+      }
+      minimumOsVersions.set(artifact.platform, artifact.minimumOsVersion);
       if (!isSafeFilename(artifact.file)) {
         throw new Error(`${name} has unsafe artifact filename: ${String(artifact.file)}`);
       }
@@ -122,7 +135,7 @@ function validateInput(input) {
       }
       if (filenames.has(artifact.file)) throw new Error(`Duplicate artifact filename: ${artifact.file}`);
       filenames.add(artifact.file);
-      artifactMap.set(pair, { platform: artifact.platform, format: artifact.format, file: artifact.file });
+      artifactMap.set(pair, { platform: artifact.platform, format: artifact.format, file: artifact.file, minimumOsVersion: artifact.minimumOsVersion });
     }
 
     for (const specification of REQUIRED_ARTIFACTS) {
@@ -235,7 +248,8 @@ export async function createReleaseManifest(input, { artifactsDirectory, openArt
         format: sourceArtifact.format,
         file: sourceArtifact.file,
         sizeBytes: digest.sizeBytes,
-        sha256: digest.sha256
+        sha256: digest.sha256,
+        minimumOsVersion: sourceArtifact.minimumOsVersion
       });
     }
     repositories.push({

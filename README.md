@@ -68,7 +68,7 @@ A version-1 manifest contains:
 - `createdAt`: a real RFC 3339 date-time with an explicit timezone.
 - `repositories`: exactly one entry for the Suite and each of the ten approved products.
 - Each release-target entry contains its name, installer version, a `buildSource` repository and exact 40-character commit SHA, and artifact records. `buildSource` identifies the repository checkout that actually produced the files; it may differ from the target product repository. In the current Suite workflow, all 11 installer versions must equal `releaseVersion`.
-- Each artifact record contains its platform, format, safe filename, positive byte size and SHA-256 digest.
+- Each artifact record contains its platform, format, safe filename, positive byte size, SHA-256 digest and required `minimumOsVersion`. Every format and all eleven release targets must carry the same OS minimum for their platform. The builder and read-only auditor reject missing, malformed or inconsistent minimums.
 
 The runtime auditor performs its own validation; a manifest passing JSON parsing alone is not sufficient.
 

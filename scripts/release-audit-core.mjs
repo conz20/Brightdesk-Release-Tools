@@ -30,6 +30,7 @@ const PROJECT_SET = new Set(EXPECTED_PROJECTS);
 const ARTIFACT_BY_PAIR = new Map(
   REQUIRED_ARTIFACTS.map((item) => [`${item.platform}/${item.format}`, item])
 );
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -38,7 +39,7 @@ const MANIFEST_KEYS = new Set(["schemaVersion", "releaseVersion", "createdAt", "
 const REPOSITORY_KEYS = new Set(["name", "version", "buildSource", "artifacts"]);
 const BUILD_SOURCE_KEYS = new Set(["repository", "commit"]);
 const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
-const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256"]);
+const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256", "minimumOsVersion"]);
 
 function rejectUnsupportedProperties(value, allowed, label, errors) {
   for (const key of Object.keys(value)) {
@@ -168,6 +169,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
 
   const seenProjects = new Set();
   const artifactNames = new Set();
+  const minimumOsVersions = new Map();
   const repositories = Array.isArray(manifest?.repositories) ? manifest.repositories : [];
   let manifestArtifactCount = 0;
   let verifiedArtifactCount = 0;
@@ -238,6 +240,15 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
       if (!specification) errors.push(`${name} has unsupported artifact ${pair}`);
       if (seenPairs.has(pair)) errors.push(`${name} has duplicate artifact entry ${pair}`);
       seenPairs.add(pair);
+
+      if (typeof artifact.minimumOsVersion !== "string" || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion)) {
+        errors.push(`${name} ${pair} minimumOsVersion must be a valid numeric OS version`);
+      } else if (minimumOsVersions.has(artifact.platform)
+          && minimumOsVersions.get(artifact.platform) !== artifact.minimumOsVersion) {
+        errors.push(`minimumOsVersion must be consistent for platform ${artifact.platform} across all release artifacts`);
+      } else {
+        minimumOsVersions.set(artifact.platform, artifact.minimumOsVersion);
+      }
 
       if (!safeFilename(artifact?.file) || !isWithinDirectory(artifactsDirectory ?? ".", artifact.file)) {
         errors.push(`${name} has unsafe artifact filename: ${String(artifact?.file)}`);
