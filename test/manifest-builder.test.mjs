@@ -16,6 +16,14 @@ import { createReleaseManifest } from "../scripts/release-manifest-builder.mjs";
 const SOURCE_COMMIT = "a".repeat(40);
 const CREATED_AT = "2026-12-08T10:00:00Z";
 
+function minimumOsFor(platform) {
+  return ({
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
+  })[platform];
+}
+
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -36,7 +44,8 @@ async function createValidInputFixture() {
       artifacts.push({
         platform: specification.platform,
         format: specification.format,
-        file
+        file,
+        minimumOsVersion: minimumOsFor(specification.platform)
       });
     }
     repositories.push({
@@ -88,6 +97,7 @@ test("creates a complete 11-repository manifest from the actual 66 artifact file
     assert.ok(manifest.repositories.every(repository => repository.buildSource.commit === SOURCE_COMMIT));
 
     const first = manifest.repositories[0].artifacts[0];
+    assert.equal(first.minimumOsVersion, minimumOsFor(first.platform));
     const bytes = await readFile(join(artifactsDirectory, first.file));
     assert.equal(first.sizeBytes, bytes.byteLength);
     assert.equal(first.sha256, sha256(bytes));
@@ -132,6 +142,59 @@ test("rejects missing, duplicate and unknown repositories before creating a mani
     await assert.rejects(
       createReleaseManifest(unknown, { artifactsDirectory }),
       /unknown Brightdesk repository/i
+    );
+  });
+});
+
+test("input and output schemas enforce the same numeric minimum OS version contract", async () => {
+  const inputSchema = JSON.parse(await readFile(
+    new URL("../schemas/release-manifest-input.schema.json", import.meta.url),
+    "utf8"
+  ));
+  const outputSchema = JSON.parse(await readFile(
+    new URL("../schemas/release-manifest.schema.json", import.meta.url),
+    "utf8"
+  ));
+
+  for (const schema of [inputSchema, outputSchema]) {
+    const artifact = schema.$defs.artifact;
+    assert.ok(artifact.required.includes("minimumOsVersion"));
+    const pattern = new RegExp(artifact.properties.minimumOsVersion.pattern);
+    for (const value of ["10", "10.0", "10.0.19045", "10.0.19045.4046"]) {
+      assert.equal(pattern.test(value), true, value);
+    }
+    for (const value of ["Windows 10", "Ubuntu 22.04", "01.0", "10..0", "10.0.0.0.1", ""]) {
+      assert.equal(pattern.test(value), false, value);
+    }
+  }
+
+  assert.equal(
+    inputSchema.$defs.artifact.properties.minimumOsVersion.pattern,
+    outputSchema.$defs.artifact.properties.minimumOsVersion.pattern
+  );
+});
+
+test("requires explicit consistent minimum OS metadata for all platform artifacts", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    const missing = structuredClone(input);
+    delete missing.repositories[0].artifacts[0].minimumOsVersion;
+    await assert.rejects(
+      createReleaseManifest(missing, { artifactsDirectory }),
+      /minimumOsVersion must be a numeric dotted OS version/i
+    );
+
+    const empty = structuredClone(input);
+    empty.repositories[0].artifacts[0].minimumOsVersion = "  ";
+    await assert.rejects(
+      createReleaseManifest(empty, { artifactsDirectory }),
+      /minimumOsVersion must be a numeric dotted OS version/i
+    );
+
+    const inconsistent = structuredClone(input);
+    inconsistent.repositories[0].artifacts[1].minimumOsVersion = "13.1.0";
+    await assert.rejects(
+      createReleaseManifest(inconsistent, { artifactsDirectory }),
+      /same minimumOsVersion/i
     );
   });
 });

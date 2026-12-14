@@ -1,21 +1,28 @@
 # First consumer integration: Brightdesk Suite
 
-**Status:** integration design and acceptance contract only  
-**Reviewed:** 8 December 2026  
+**Status:** Suite runtime and owner-gated collector integration are implemented in draft PR #185; real release execution and owner credentials remain acceptance gates.  
+**Reviewed:** 12 December 2026  
 **Intended consumer:** `conz20/Brightdesk-suite`  
 **Purpose:** prepare a safe, evidence-backed first use of the Release Tools auditor in the Suite installer workflow
 
-This document does not claim that the auditor has been integrated, that a release bundle has passed the auditor, or that any installer has been built, signed, installed or published. It records the verified integration point and the prerequisites that must be resolved before a consumer workflow is changed.
+This document does not claim that a release bundle has passed the auditor or that any installer has been built, signed, installed or published. Suite PR #185 now contains draft collector wiring for the Release Tools v1 builder/auditor and signer, along with the main-process signed-catalogue consumer and persistent anti-replay state. The collector has not been run against a real 66-installer build.
 
 ## Recommended integration point
 
-The first consumer should be the Brightdesk Suite release workflow. The intended gate is its `collect` job, after the three platform builds have completed and before the combined bundle is uploaded. The latest Suite PR #179 head (`8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc`) now proposes the complete product transfer correction: the verifier scans `release/apps/<appId>/`, matching electron-builder, and the platform step moves that directory to `release/$BRIGHTDESK_PLATFORM/apps/` before uploading `release/<platform>/**`. The regression test now checks that exact destination. GitHub-hosted checks for this latest head have not yet completed, and the actual platform installer matrix has not run; therefore the corrected branch is not yet accepted evidence of a complete Suite-plus-ten bundle.
+The first consumer is the Brightdesk Suite release workflow. Suite PR #179 was merged on 8 December 2026. It restricts the full Suite-plus-ten installer build matrix to a manual owner-triggered dispatch from main, restricts publication to a separate owner-approved dispatch, and fixes the product installer output transfer path. Its current workflow is on main; it is not an open prerequisite.
 
-Once the upload/collection paths include the Suite installer and all ten product installers, the Release Tools audit belongs in the `collect` job after all platform and product artifacts have been downloaded and before the combined bundle is uploaded. A failed, missing or incomplete audit must fail collection, prevent the combined bundle upload and therefore prevent the downstream publishing job from running.
+The current main workflow still builds the ten product variants from the Suite repository's embedded product workspaces. The release collector must therefore use the actual Suite workflow commit as the build source for all 11 outputs until that implementation changes.
 
-The auditor is a verification step only. Keep the existing platform build and native verification stages in the Suite repository. Do not turn Release Tools into a builder, signer, notarisation service, installer test harness or publisher.
+The separate Suite PR #143 remains an open draft. It proposes changing the release source model so that each product is built from its own owning repository at one exact resolved commit, with the Suite built from its own exact workflow commit. That is the intended source-of-truth model, but PR #143 is not yet accepted. It is older than current main and introduces a flat packages[] manifest that conflicts with the canonical hierarchical Release Tools v1 schema. Rebase and reconcile it before depending on it; do not combine it wholesale with the merged PR #179 workflow.
 
-The Suite's current release workflow is also being hardened in [Suite PR #179](https://github.com/conz20/Brightdesk-suite/pull/179), which restricts installer builds and publishing to an owner-triggered workflow dispatch from `main`. Keep the integration separate from that change: base a later consumer PR on the approved owner-gated workflow, or wait until PR #179 is merged. Do not edit the same workflow concurrently on an unrelated base.
+The Suite draft collector downloads the three platform bundles, creates a short-lived GitHub App token scoped to the private Release Tools repository with `contents:read`, and checks out immutable Release Tools revision `a76d206f73fdf63823e96333f32668e134c04cdb` with `persist-credentials: false`. The latest PR #16 branch head is `ec78a02251b511dd816833d1f2f30ec98b70c88f`; the manifest builder, signer, signing CLI, signature schema, package manifest, and vendored Common-Libs verifier have identical Git blob SHAs at both revisions, so the Suite's pinned code dependency remains byte-for-byte aligned with the newer draft head. It runs the pinned Release Tools tests, selects exactly one real installer for each of the 11 targets and six required formats, and copies them into a temporary flat directory of exactly 66 files. The input records the exact checked-out Suite `github.sha` for all 11 records because the current build uses embedded workspaces.
+
+The collector runs the Release Tools v1 builder/auditor on those 66 actual files. Only after that succeeds does it invoke the detached Ed25519 signer from PR #16. The Suite then verifies the exact manifest signature using its own pinned Common-Libs verifier and bundled public-key allow-list, rechecks all installer sizes and SHA-256 values against the signed manifest, and writes a combined `SHA256SUMS.txt` for the 66 installers, manifest and detached signature. Any failed stage blocks the combined bundle upload and therefore the separate publication job.
+
+A complete public release therefore contains at least 69 required assets: 66 installers, the release manifest, SHA256SUMS.txt and the detached manifest signature. This count does not include any additional legal or release notes assets.
+
+The auditor and signer are release-integrity tools. The Suite repository remains responsible for native builds, installation acceptance and customer lifecycle UI. Release Tools must not be turned into a product builder, installer test harness or publisher. The signing command only creates a detached signature after verified inputs are available; it does not build, upload, tag or publish releases.
+
 
 ## Required release evidence
 
@@ -50,36 +57,59 @@ This staging step keeps the auditor's strict 66-file boundary separate from the 
 
 ### Build-source provenance rule
 
-The Suite workflow checks out one exact Suite commit (`github.sha`) and runs the root Suite and embedded-product build scripts from that checkout. `scripts/build-apps.js` builds all ten product targets by invoking `scripts/build-app.js`; the embedded workspaces and their shared build inputs therefore come from the same Suite source snapshot.
+The source metadata must identify the checkout that actually produced each installer. The current main workflow checks out one exact Suite commit (github.sha) and runs the root Suite and embedded-product build scripts from that checkout. For artifacts built by that current workflow, all 11 records must therefore identify conz20/Brightdesk-suite and the exact Suite github.sha. All target versions must equal the Suite root package version used by that run.
 
-For this workflow, every one of the 11 release-target records must set `buildSource.repository` to `conz20/Brightdesk-suite` and `buildSource.commit` to the exact `github.sha` checked out for that run. All 11 `version` fields must equal `releaseVersion`, which is read from the Suite root `package.json`. The product builds run `electron-builder` from the Suite repository root; the product-specific builder config does not override the version, and the product artifact verifier checks filenames against the root package version. The `1.0.0` values in embedded `apps/*/package.json` are workspace package metadata, not the installer version. Do not substitute a standalone product repository's latest SHA: that separate repository tip did not produce these embedded-workspace installers. This rule records what the workflow actually builds; it does not claim that the embedded product files are identical to the latest standalone product repositories.
+The target source-of-truth model proposed by Suite PR #143 is different: the Suite record will identify the exact Suite workflow commit, while each of the ten product records will identify its own product repository and the exact resolved product commit reused across that product's three platform builds. This is not active on main yet. Never populate a manifest using a source commit that did not produce the package, and never substitute the latest repository tip after building.
 
-The Release Tools auditor validates the shape of the repository name and commit SHA but does not query GitHub to prove that a repository or commit exists. The trusted Suite collector must supply the exact workflow checkout SHA, not a floating branch tip.
+The canonical Release Tools v1 schema supports actual source repository/commit provenance for each target. The Suite lifecycle validator must align with that v1 schema rather than introducing a competing packages[] format. The auditor validates the metadata shape; the trusted build workflow must supply the actual checked-out SHA.
 
-### Manifest production is implemented but not integrated
 
-Release Tools PR #12 adds `npm run manifest:create -- <input.json> <artifact-directory> <output-manifest.json>`. The builder accepts explicit target versions, `buildSource.repository` and `buildSource.commit` values, plus the six artifact filenames per target. It calculates byte sizes and SHA-256 digests from the actual files, then runs the read-only auditor against the generated manifest before writing it.
+### Manifest builder integration in the Suite draft collector
 
-PR #12 remains draft and unmerged. The Suite consumer must not depend on it until the reviewed change is accepted. The collector integration should derive the shared build source from the exact Suite checkout (`conz20/Brightdesk-suite` plus `github.sha`) and every target version from the Suite root `package.json` version actually used by the current build. The current product verifier also compares product artifact filenames with that root version. It must not fill any field from guessed values or a floating repository tip.
+Release Tools PR #12 was merged. The main branch now contains the v1 manifest builder and read-only 66-file artifact audit. The builder accepts explicit target versions, buildSource.repository and buildSource.commit values, plus six artifact filenames per target. It calculates byte sizes and SHA-256 digests from the actual files, then runs the read-only auditor against the generated manifest before writing it.
 
-## Product transfer correction proposed in Suite PR #179
+Suite PR #185 now wires the builder into its owner-gated collector. The collector stages exactly 66 actual installer files into the required flat directory, supplies the exact Suite `github.sha` for all 11 embedded-workspace outputs, and passes those inputs to the canonical builder. The PR tests cover missing/duplicate/unsafe input files and the 11/66 source-provenance contract. This wiring has not yet been run against a real 66-installer build. The builder itself remains a data/manifest utility; it does not build installers, test native installation, sign, upload, create tags or publish releases.
 
-The original transfer defect was identified on Suite PR #179 head `1f4205e1e7714855aa51468fa2b5c42477340468`. The product verifier/build output mismatch had already been corrected on that revision, but the command attempted to use a Node.js process-local `dest` variable from the parent Bash shell. The transfer command therefore did not target the platform artifact folder, and the regression test checked the broken command.
+### Signature authenticity and runtime verification
 
-Suite PR #179 now proposes the follow-up correction at head `8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc`:
+Draft Release Tools PR #16 adds the detached Ed25519 signer. It must run only after the 66 real installer files have passed the artifact audit and the manifest has been generated. Its private key input is limited to a protected GitHub Actions secret and must never be logged, uploaded or included in customer software.
 
-- The verifier scans `release/apps/<appId>/`, matching the electron-builder configured output.
-- Product fixtures derive their paths from `electron-builder.app.config.js`.
-- The placement step requires `release/apps/` to exist and moves it to the explicit shell destination `release/$BRIGHTDESK_PLATFORM/apps/`; it no longer relies on a variable from the Node.js child process.
-- The workflow regression test checks the exact move command and confirms the platform upload includes nested product folders.
+Draft Common-Libs PR #23 adds the reusable exact-byte Ed25519 verifier. Draft Suite PR #185 vendors the pinned verifier, validates the signed hierarchical Release Tools v1 manifest in a trusted main-process module, and adds a main-process client that checks the official latest Suite GitHub Release for the manifest and detached signature assets. These PRs are not merged or production-approved. The Suite's bundled public-key allow-list is deliberately empty; the Suite client returns not-configured without making a network request until the owner approves and pins a public key. The private key belongs only in the protected release workflow.
 
-This is the expected transfer layout for the collector: `release/Linux/apps/<appId>/<installer>`, `release/Windows/apps/<appId>/<installer>` and `release/macOS/apps/<appId>/<installer>`. The collector still must stage exactly 66 real installer files into a separate flat directory for Release Tools PR #12.
+The runtime must verify the signature over the exact manifest bytes before trusting any fields, then validate the 11 repository / 66 artifact structure and compare the signed release version with its installed and previously accepted stable version. Suite PR #185 now adds a bounded persistent store in the per-user application-data directory: it atomically saves the highest accepted stable version and fails closed on malformed, oversized, non-regular or symbolic-link state. A valid signature alone does not prove freshness or prevent replay of an older signed catalogue. Any deliberate downgrade requires a separate, explicit customer action and an accepted recovery path.
 
-**Validation state:** README freshness passed for the latest head `8beece0c8bba60b8a9dc5ab3c42f2d67dbc974cc`. The Linux Suite CI job also passed on that head, including Rust formatting/lint/unit tests, the Linux native engine build, product workspace build/type-check and the full Suite test suite. The overall Suite CI workflow still has a separate build job queued; the quality gate, Rust Node-API workflow and macOS installer check remain queued or pending. The proposed correction is not fully validated until all required exact-head checks pass. PR-only checks do not run the owner-only main-branch platform release matrix, so no actual 66-installer bundle has yet demonstrated this layout. The PR remains open and unmerged.
+Until the production public key is reviewed and bundled, and the protected Actions secret is provisioned by the repository owner, no production release can be signed or trusted. Do not create or modify that secret as part of this consumer change.
 
-Suite issue #180 records the original transfer defect. Keep it open until the exact-head checks pass and the accepted release workflow is shown to collect the actual product installers.
 
-Do not weaken the 66-file requirement, treat missing files as optional, or generate manifest entries from expected filenames. Keep the manifest check after the complete real bundle is assembled and before it is uploaded.
+### Customer-side verified installer downloads
+
+Suite PR #185 also adds a guarded customer download path in the Suite's trusted main process. After a successful signed-catalogue check, the Suite resolves the package from the verified manifest rather than accepting a URL, filename, version, size or digest from the renderer. The initial platform choices are:
+
+- Windows x64: NSIS EXE
+- macOS x64/ARM64: universal PKG
+- Linux x64: DEB
+
+The download helper rebuilds the official Brightdesk release URL from the signed version and filename, allows redirects only to the approved GitHub asset hosts, streams to a temporary file, checks the exact signed byte size and SHA-256, and then saves the completed package under Downloads/Brightdesk Verified Installers. Existing files are reused only if they independently pass the same size/hash check; mismatched files and symbolic links are rejected.
+
+This is a verified download plus a separate customer-confirmed installer hand-off. The Apps screen exposes Open installer only after the download has completed and been verified. The trusted main process re-verifies the saved file's size and SHA-256, displays a confirmation dialog with Cancel as the default, and only then passes it to the operating system. Cancellation leaves the saved verified file in place. Brightdesk does not open installers automatically, elevate privileges itself, or mark the product installed merely because the installer opened. The Apps Install/Remove controls still manage Suite workspace membership, not OS installation. The production public-key allow-list is empty, so these customer download/open actions are not active until an owner-approved key is provisioned and pinned. Native install-state detection, update/repair/uninstall, rollback and user-data-preservation acceptance remain separate gates.
+
+## Product transfer correction merged in Suite PR #179
+
+Suite PR #179 was merged on 8 December 2026 (merge commit 488aafca47db8fab6d66b465aa26cc171f18e777). It restricts installer builds and publication to owner-triggered workflow dispatches from main, separates build approval from publication approval, and fixes the product installer output transfer path.
+
+The merged correction:
+- Makes the verifier scan release/apps/<appId>/, matching electron-builder's configured output.
+- Derives product fixture paths from electron-builder.app.config.js.
+- Requires release/apps/ to exist and moves it to the explicit shell destination release/$BRIGHTDESK_PLATFORM/apps/.
+- Tests the exact transfer command and confirms that platform uploads retain nested product installer folders.
+- Keeps the complete release workflow owner-gated and publication disabled by default.
+
+The PR's five listed exact-head workflow checks passed: Suite CI, quality gate, Rust Node-API, macOS installer verification and README freshness. Pull-request checks did not run the owner-only main-branch 66-installer build and publication workflow. This validates the workflow/transfer correction, not a completed 66-package release.
+
+The merged main workflow still builds from embedded workspaces in the Suite checkout. The separate source-of-truth change in Suite PR #143 is still an open draft; it must be reconciled with the canonical Release Tools v1 schema before any consumer logic switches to product-repository source commits.
+
+The collector must continue to stage exactly 66 actual installer files into the required flat directory for Release Tools. Do not weaken the file-count requirement, make missing formats optional, or create entries from expected names.
+
 
 ## Private repository access
 
@@ -94,7 +124,7 @@ Requirements:
 - Do not use a long-lived personal access token, widen repository permissions, or expose App private-key material to pull-request code.
 - Never put token values or private-key contents into this repository, workflow output, manifests or release artifacts.
 
-The existing Assets monitor demonstrates the use of a GitHub App for read-only private-repository checkouts. The current Suite release workflow does not reference those App credential names, so their availability in the Suite repository is not established by the workflow source. Confirm the required App installation and repository-level secret configuration through the owner's normal GitHub settings process; secret values must never be copied into source files or shared in chat.
+The Suite draft workflow now reads `BRIGHTDESK_RELEASE_TOOLS_APP_ID` and `BRIGHTDESK_RELEASE_TOOLS_APP_PRIVATE_KEY` only in its token-minting step. Its helper requests an installation token scoped to the one private Release Tools repository with `contents:read`; the checkout uses that token and does not persist credentials. The workflow does not inspect or create these secrets. The owner must confirm the existing GitHub App installation and configure the two protected repository secrets through GitHub settings. Never copy secret values into source files, workflow output, manifests or chat.
 
 ## Consumer workflow acceptance checks
 
@@ -112,11 +142,16 @@ A later Suite integration pull request is ready for review only when all of the 
 
 ## Current prerequisites and boundaries
 
-- Release Tools PR #10 proposes Node.js 26.14.0 and has separate exact-head validation evidence, but remains draft and unmerged. Its own repository Actions job failed before runner allocation, with no steps recorded. Do not describe that failed job as a source-test failure or claim the PR has been merged. Use an accepted Release Tools revision for production integration.
-- Suite PR #179 now includes the proposed product output/verifier/upload correction on its owner-gated workflow branch. It remains open and the latest exact-head checks plus a real platform artifact collection are still required; do not duplicate the correction elsewhere.
-- The build-source provenance rule is established from the inspected workflow. The required generator is in Release Tools PR #12, which remains draft and unmerged; the consumer must wait for an accepted revision.
-- The Suite collector's private App access is not yet confirmed.
-- The latest Suite PR #179 head proposes to include the nested product installer outputs under each platform artifact, but the revised checks and an actual 66-installer collection have not yet confirmed the result. The Release Tools builder still requires a separate flat 66-file staging directory, which remains outstanding.
-- No actual 66-file release bundle has been audited by this tool, and no platform install, upgrade, repair, uninstall, signature or notarisation acceptance is claimed here.
+- Suite PR #179 is merged. Its owner-gated release workflow and corrected product artifact transfer are on main. Its PR checks passed, but the manual 66-package build and public release remain unrun.
+- Release Tools PR #12 is merged. The canonical Release Tools v1 manifest builder and read-only 66-file auditor are implemented on main.
+- Release Tools PR #16 is a draft adding the Ed25519 signing command and signature envelope. Its first exact-head CI attempt failed before a runner was assigned (runner_id 0, no runner name and no steps); source tests were not run. PR #10 separately proposes the Node.js 26.14.0 upgrade, so the two drafts must be reconciled to avoid duplicate toolchain edits.
+- Common-Libs PR #23 is a draft adding the exact-byte Ed25519 verifier. Its Actions attempt also failed before any steps ran because no runner was assigned. Its tests remain not verified.
+- Standalone Linux desktop identity alignment is being reviewed in five product PRs. Pages now has one combined draft [PR #278](https://github.com/conz20/Brightdesk-Pages/pull/278) for `org.brightdesk.pages.desktop` and the duplicate `PRODUCT_SLUGS` import correction. Its exact head `ea801efcaca87d4d14332d11dfb15758710bf390` passed product tests (582 passed, 0 failed, 2 skipped), README freshness and archive validation; native installer build/publication were skipped by design. Predecessor drafts #276 and #277 are closed as superseded. Lists PR #41's three checks ended without step summaries/logs and remain unverified. Planner PR #47, To Do PR #46 and Workspace PR #46 passed quality, README freshness and native validation. Four product packaging paths are verified at PR-check level; Lists remains unverified. All product changes remain unmerged.
+- Suite PR #185 is an open draft. Current documentation-updated head: `0b2bb1b3b5a217b3e55f15c851fa70d336428e49`. On this exact head, quality gate passed (429 Node tests, 0 failed, 4 skipped; 2 Vitest passed), README freshness passed, full Linux/macOS Suite CI passed, and Rust Node-API passed (workspace checks/build, Electron syntax, addon build and native bridge tests). The draft includes signed catalogue checks, owner-gated 66-installer staging/signing, verified downloads, confirmation-gated installer/AppImage hand-off, native installed-state checks and signed-version update availability. The production public-key allow-list remains empty; no signing/App credentials or secrets were provisioned. No real 66-installer bundle has been collected or published.
+- Brightdesk-AI PR #78 adds internal release-integrity guidance only. It must never be included in customer apps or used as a runtime dependency.
+- Suite PR #143 remains an open, older draft proposing product-repository source builds and an integrated lifecycle manager. It introduces a flat manifest shape that must be reconciled with Release Tools v1, and must be rebased/rebuilt on current main before it is considered.
+- The current collector builds from Suite embedded workspaces, so its private GitHub App token is scoped only to `Brightdesk-Release-Tools`; it does not require private read access to each product repository. If PR #143's separate product-source pipeline is later accepted, the source checkout design and App scope must be reviewed independently.
+- The release audit must receive exactly 66 real installer files in its dedicated flat staging directory. The PR now stages them from the collected platform bundles, but no real current-head bundle has been collected or audited.
+- No production signature, public key approval, native install/update/repair/uninstall acceptance, rollback test or user-data-preservation evidence is claimed.
 
 Keep the Suite-plus-ten product boundary exact. Keep all customer applications local-first and free forever. Do not add external customer-content processing, telemetry, accounts, paid services, new products, release permissions or publication behaviour as part of this integration.

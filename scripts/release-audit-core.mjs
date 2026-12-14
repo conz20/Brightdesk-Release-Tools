@@ -33,12 +33,13 @@ const ARTIFACT_BY_PAIR = new Map(
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT_SHA = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
+const MINIMUM_OS_VERSION = /^(0|[1-9]\d*)(?:\.(0|[1-9]\d*)){0,3}$/;
 
 const MANIFEST_KEYS = new Set(["schemaVersion", "releaseVersion", "createdAt", "repositories"]);
 const REPOSITORY_KEYS = new Set(["name", "version", "buildSource", "artifacts"]);
 const BUILD_SOURCE_KEYS = new Set(["repository", "commit"]);
 const BUILD_SOURCE_REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9._-]{1,100}$/;
-const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256"]);
+const ARTIFACT_KEYS = new Set(["platform", "format", "file", "sizeBytes", "sha256", "minimumOsVersion"]);
 
 function rejectUnsupportedProperties(value, allowed, label, errors) {
   for (const key of Object.keys(value)) {
@@ -168,6 +169,7 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
 
   const seenProjects = new Set();
   const artifactNames = new Set();
+  const minimumOsByPlatform = new Map();
   const repositories = Array.isArray(manifest?.repositories) ? manifest.repositories : [];
   let manifestArtifactCount = 0;
   let verifiedArtifactCount = 0;
@@ -252,7 +254,20 @@ export async function auditReleaseManifest(manifest, { artifactsDirectory, openA
         errors.push(`${name} ${pair} sizeBytes must be a positive safe integer`);
       }
       if (typeof artifact?.sha256 !== "string" || !SHA256.test(artifact.sha256)) {
-        errors.push(`${name} ${pair} sha256 must be a 64-character hexadecimal digest`);
+        errors.push(name + " " + pair + " sha256 must be a 64-character hexadecimal digest");
+      }
+      if (typeof artifact?.minimumOsVersion !== "string"
+        || artifact.minimumOsVersion.trim().length > 80
+        || !MINIMUM_OS_VERSION.test(artifact.minimumOsVersion.trim())) {
+        errors.push(name + " " + pair + " minimumOsVersion must be a numeric dotted OS version");
+      } else {
+
+        const minimumOsVersion = artifact.minimumOsVersion.trim();
+        const previousMinimum = minimumOsByPlatform.get(artifact.platform);
+        if (previousMinimum && previousMinimum !== minimumOsVersion) {
+          errors.push("All " + artifact.platform + " artifacts must use the same minimumOsVersion");
+        }
+        minimumOsByPlatform.set(artifact.platform, minimumOsVersion);
       }
 
       if (artifactDirectorySafe && specification && Number.isSafeInteger(artifact.sizeBytes) && artifact.sizeBytes > 0 &&

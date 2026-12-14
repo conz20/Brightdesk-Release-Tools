@@ -7,7 +7,7 @@ For the portfolio-level division of responsibility around local media, backgroun
 
 Private engineering infrastructure for release-manifest generation and installer-artifact verification across Brightdesk Suite and its ten approved products. This is not an eleventh customer product.
 
-> **Reviewed: 2 December 2026.** The read-only release-audit source, manifest reader, JSON Schema, regression tests and CI workflow remain on `main`. The implementation and scope documentation were merged through [PR #1](https://github.com/conz20/Brightdesk-Release-Tools/pull/1) and [PR #2](https://github.com/conz20/Brightdesk-Release-Tools/pull/2). The latest recorded feature-validation result remains [CI run #43541694254](https://github.com/conz20/Brightdesk-Release-Tools/actions/runs/43541694254), which passed on Node.js 26.13.1 with **23 tests passed, 0 failed** on 14 November 2026. The 28 November additions to `main` were governance files (`SECURITY.md` and `CODEOWNERS`), not changes to the audit implementation; no newer exact-main feature-test result is claimed here. Draft [PR #4](https://github.com/conz20/Brightdesk-Release-Tools/pull/4), which contains another README revision, remains unmerged and is not represented as part of `main`. This repository provides a manifest generator and a read-only artifact-integrity auditor. It is not an installer verifier, signing service or publishing pipeline. See the [live Actions workflow](https://github.com/conz20/Brightdesk-Release-Tools/actions/workflows/ci.yml) for current checks.
+> **Reviewed: 12 December 2026.** The release manifest generator and read-only artifact auditor remain on `main`. Draft [PR #16](https://github.com/conz20/Brightdesk-Release-Tools/pull/16) adds an Ed25519 detached-signature tool for the completed manifest. The separate [PR #10](https://github.com/conz20/Brightdesk-Release-Tools/pull/10) owns the Node.js 26.14.0 runtime upgrade. The signing implementation is not merged or production-approved until exact-head CI, the Common-Libs verifier dependency, Suite runtime verification and protected-key provisioning are complete. No release has been signed or published by this work.
 
 ## Customer product scope
 
@@ -41,6 +41,21 @@ The current implementation provides:
 - Artifact-directory root checks; rejection of symbolic links, directories and other non-regular entries; and no-follow file opens with device/inode/type/size checks to detect replacement during verification.
 - Machine-readable JSON output with project, artifact and verification counts plus actionable errors.
 - A read-only command-line audit. It does not create or modify release artifacts, build installers, sign, notarise, upload, tag, publish, deploy or promote releases.
+
+## Ed25519 detached signing
+
+Draft PR #16 adds a separate signing operation after the existing 66-artifact manifest and package audit:
+
+- Sign the exact manifest bytes with Ed25519.
+- Create a detached JSON envelope defined by `schemas/release-manifest-signature.schema.json`.
+- Read the private key only from the protected `BRIGHTDESK_RELEASE_SIGNING_PRIVATE_KEY` Actions secret.
+- Self-verify the signature using the pinned Common-Libs verifier.
+- Refuse non-regular or changing manifest input, invalid keys, oversized files and existing signature outputs.
+- Never print or commit key material.
+
+The customer Suite will bundle only the public key. The release signature helper is tested with throwaway in-memory keys; it does not create or modify production secrets.
+
+Signing is documented in [RELEASE_MANIFEST_SIGNING.md](docs/RELEASE_MANIFEST_SIGNING.md). It does not replace the existing read-only artifact audit and does not publish a release.
 
 ## Required artifact matrix
 
@@ -78,7 +93,7 @@ The manifest builder creates a Release Manifest v1 from explicit source metadata
 
 Prepare a JSON input file that follows [the release-manifest input schema](schemas/release-manifest-input.schema.json). It must identify the release version and timestamp, then provide exactly one record for the Suite and each approved product. Each record must contain the installer version (currently the same root Suite package version as `releaseVersion`), `buildSource.repository`, `buildSource.commit` for the exact checkout that produced the installer, and the six artifact filenames with their platform and format. Do not guess source commits or substitute current repository tips for the commits used to build the files.
 
-For the current Suite release workflow, the Suite and all ten products are built from embedded workspaces in the same `conz20/Brightdesk-suite` checkout. Therefore all 11 target records must identify `conz20/Brightdesk-suite` and the exact `github.sha` checked out by that build. Do not use the latest SHA from a standalone product repository as the build source: that repository tip did not produce the embedded-workspace installer.
+The current `main` release workflow builds product variants from embedded Suite workspaces. That is the historical implementation, not the intended source-of-truth architecture. Draft [Brightdesk Suite PR #143](https://github.com/conz20/Brightdesk-suite/pull/143) proposes resolving each of the ten product repositories' exact approved source commit once and reusing it for the matching Windows, macOS and Linux builds; the Suite itself must use its exact workflow commit. This proposed path is not active until the PR is reconciled with this canonical manifest schema, reviewed, merged and verified. For every release, `buildSource.repository` and `buildSource.commit` must identify the checkout that actually produced that particular target. Never guess a commit or substitute a repository tip after the build.
 
 All 11 installer versions must also equal the Suite root `package.json` version (`releaseVersion`). The product builds run `electron-builder` from the Suite repository root, and the app-specific builder config does not override `version`; the product artifact verifier also checks filenames against the root package version. The `1.0.0` values in embedded `apps/*/package.json` files are workspace package metadata, not the version used for these installers. The auditor and generator reject a target version that differs from `releaseVersion`.
 
@@ -95,7 +110,7 @@ The builder does not discover or invent installer versions or build-source commi
 
 ## Install and run
 
-Use **Node.js 26.13.1**. The package is private and is not published to npm.
+Use **Node.js 26.13.1** on the current main baseline. The separate PR #10 proposes the approved Node.js 26.14.0 LTS upgrade; this signing PR does not duplicate that toolchain change. The package is private and is not published to npm.
 
 From the repository root:
 
@@ -134,7 +149,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 [CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
-- Verifies Node.js is exactly `26.13.1`.
+- Verifies Node.js is exactly `26.13.1` on the current main baseline.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
@@ -192,4 +207,9 @@ Until a consumer integration is approved, the existing Suite and product release
 
 ## Current development runtime
 
-The current Release Tools validation runtime is **Node.js 26.13.1 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+The current main baseline remains **Node.js 26.13.1** until PR #10 is accepted. The November 2026 CI result above used that same baseline and remains historical evidence only; it does not validate the unmerged signing changes in this PR. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+
+
+## Minimum operating-system requirements
+
+Release Manifest v1 requires an explicit numeric minimum OS version on every installer artifact. The owner supplies separate Windows, macOS and Linux-kernel values in the protected release dispatch. The builder and auditor reject missing, invalid or inconsistent platform values. These values are included in the signed manifest; Release Tools does not guess them or provide defaults.

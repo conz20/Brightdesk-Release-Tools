@@ -14,6 +14,14 @@ import {
 
 const SOURCE_COMMIT = "a".repeat(40);
 
+function minimumOsFor(platform) {
+  return ({
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
+  })[platform];
+}
+
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -35,7 +43,8 @@ async function createValidFixture() {
         format: spec.format,
         file,
         sizeBytes: content.byteLength,
-        sha256: sha256(content)
+        sha256: sha256(content),
+        minimumOsVersion: minimumOsFor(spec.platform)
       });
     }
     repositories.push({
@@ -92,6 +101,20 @@ test("rejects missing or malformed build-source metadata", async () => {
     manifest.repositories[0].buildSource = { repository: "conz20/Brightdesk-suite", commit: "bad" };
     report = await auditReleaseManifest(manifest);
     assert.ok(report.errors.some(message => message.includes("buildSource.commit")));
+  });
+});
+
+test("rejects missing and inconsistent minimum OS values in signed artifact metadata", async () => {
+  await withFixture(async ({ manifest, artifactsDirectory }) => {
+    const missing = structuredClone(manifest);
+    delete missing.repositories[0].artifacts[0].minimumOsVersion;
+    let report = await auditReleaseManifest(missing, { artifactsDirectory });
+    assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be a numeric dotted OS version")));
+
+    const inconsistent = structuredClone(manifest);
+    inconsistent.repositories[1].artifacts[0].minimumOsVersion = "10.0.22631";
+    report = await auditReleaseManifest(inconsistent, { artifactsDirectory });
+    assert.ok(report.errors.some(message => message.includes("same minimumOsVersion")));
   });
 });
 

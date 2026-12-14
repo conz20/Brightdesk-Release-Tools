@@ -10,6 +10,14 @@ import {
   auditReleaseManifest
 } from "../scripts/release-audit-core.mjs";
 
+function minimumOsFor(platform) {
+  return ({
+    "windows-x64": "10.0.19045",
+    "macos-universal": "13.0.0",
+    "linux-x64": "6.1.0"
+  })[platform];
+}
+
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -37,7 +45,8 @@ test("rejects unexpected non-regular entries in the artifact directory", async (
           format: spec.format,
           file,
           sizeBytes: bytes.byteLength,
-          sha256: sha256(bytes)
+          sha256: sha256(bytes),
+          minimumOsVersion: minimumOsFor(spec.platform)
         });
       }
       repositories.push({ name: project, version: "0.1.0", commit: "a".repeat(40), artifacts });
