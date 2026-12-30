@@ -5,7 +5,7 @@
   "description": "Release manifest generation and installer-artifact verification for Brightdesk.",
   "type": "module",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.1"
   },
   "scripts": {
     "test": "node --test",
