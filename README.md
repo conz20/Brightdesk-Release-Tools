@@ -95,7 +95,7 @@ The builder does not discover or invent installer versions or build-source commi
 
 ## Install and run
 
-Use **Node.js 26.13.1**. The package is private and is not published to npm.
+Use **Node.js 26.15.1**. The package is private and is not published to npm.
 
 From the repository root:
 
@@ -134,7 +134,7 @@ A successful report confirms only that the supplied manifest and files satisfy t
 
 [CI workflow](.github/workflows/ci.yml) runs on GitHub-hosted Ubuntu. It:
 
-- Verifies Node.js is exactly `26.13.1`.
+- Verifies Node.js is exactly `26.15.1`.
 - Checks JavaScript syntax.
 - Parses the release-manifest schema JSON.
 - Runs the automated test suite with `npm test`.
@@ -192,4 +192,4 @@ Until a consumer integration is approved, the existing Suite and product release
 
 ## Current development runtime
 
-The current Release Tools validation runtime is **Node.js 26.13.1 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
+The current Release Tools validation runtime is **Node.js 26.15.1 LTS**. Older CI and test results above retain their original versions as historical evidence; they are not the current runtime pin. The active CI workflow runs on GitHub-hosted Ubuntu rather than a private Mac.
