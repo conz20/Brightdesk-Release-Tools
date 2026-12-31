@@ -199,7 +199,7 @@ test("removes partial output when a Syft format scan fails", async t => {
       outputDirectory: f.outputDirectory,
       spawnProcess: fake.spawnProcess
     }),
-    /CycloneDX scan failed/
+    /cyclonedx-json scan failed/i
   );
   await assert.rejects(readFile(f.outputDirectory), { code: "ENOENT" });
 });
