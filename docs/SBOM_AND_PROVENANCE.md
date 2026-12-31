@@ -13,7 +13,7 @@ node scripts/create-release-sbom.mjs \
   --output /absolute/path/to/new-sbom-output-directory
 ```
 
-The output directory must be new and outside the artifact source tree. The utility refuses to overwrite existing evidence, refuse symlink output parents, or write into/above the artifact source directory.
+The output directory must be new and outside the artifact source tree. The utility refuses to overwrite existing evidence, refuse a symbolic-link output parent, or write into/above the artifact source directory.
 
 The default executable is `syft`; an alternate executable path can be supplied with `--syft` or `SYFT_BINARY`. The executable must report the approved **Syft 1.58.0** version. The utility never downloads or installs Syft itself.
 
