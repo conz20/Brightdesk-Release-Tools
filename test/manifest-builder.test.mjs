@@ -15,6 +15,12 @@ import { createReleaseManifest } from "../scripts/release-manifest-builder.mjs";
 
 const SOURCE_COMMIT = "a".repeat(40);
 const CREATED_AT = "2026-12-08T10:00:00Z";
+const MINIMUM_OS_VERSIONS = Object.freeze({
+  "windows-x64": "10.0.19045",
+  "macos-universal": "13.0.0",
+  "linux-x64": "6.1.0"
+});
+
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -36,7 +42,8 @@ async function createValidInputFixture() {
       artifacts.push({
         platform: specification.platform,
         format: specification.format,
-        file
+        file,
+        minimumOsVersion: MINIMUM_OS_VERSIONS[specification.platform]
       });
     }
     repositories.push({
@@ -86,6 +93,11 @@ test("creates a complete 11-repository manifest from the actual 66 artifact file
       commit: SOURCE_COMMIT
     });
     assert.ok(manifest.repositories.every(repository => repository.buildSource.commit === SOURCE_COMMIT));
+    for (const repository of manifest.repositories) {
+      for (const artifact of repository.artifacts) {
+        assert.equal(artifact.minimumOsVersion, MINIMUM_OS_VERSIONS[artifact.platform]);
+      }
+    }
 
     const first = manifest.repositories[0].artifacts[0];
     const bytes = await readFile(join(artifactsDirectory, first.file));
@@ -376,4 +388,61 @@ test("CLI reports usage and exits with status 2 when its arguments are missing",
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /Usage: npm run manifest:create/);
+});
+
+test("requires a valid minimum OS version for every release artifact", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    const missing = structuredClone(input);
+    delete missing.repositories[0].artifacts[0].minimumOsVersion;
+    await assert.rejects(
+      createReleaseManifest(missing, { artifactsDirectory }),
+      /minimumOsVersion.*required/i
+    );
+
+    for (const value of ["", "6.1.0-52-generic", "01.2.3", "1.2.3.4.5", " 10.0.19045"]) {
+      const malformed = structuredClone(input);
+      malformed.repositories[0].artifacts[0].minimumOsVersion = value;
+      await assert.rejects(
+        createReleaseManifest(malformed, { artifactsDirectory }),
+        /minimumOsVersion.*valid numeric OS version/i
+      );
+    }
+  });
+});
+
+test("requires a consistent minimum OS version across every artifact for the same platform", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    const inconsistent = structuredClone(input);
+    inconsistent.repositories[0].artifacts.find(artifact => artifact.platform === "macos-universal").minimumOsVersion = "14.0";
+    await assert.rejects(
+      createReleaseManifest(inconsistent, { artifactsDirectory }),
+      /minimumOsVersion must be consistent for platform macos-universal/i
+    );
+  });
+});
+
+test("requires minimum OS versions to stay consistent across all 11 release targets", async () => {
+  await withFixture(async ({ input, artifactsDirectory }) => {
+    const inconsistent = structuredClone(input);
+    const anotherTarget = inconsistent.repositories.find(repository => repository.name === "Brightdesk-Pages");
+    anotherTarget.artifacts.find(artifact => artifact.platform === "windows-x64").minimumOsVersion = "10.0.22000";
+    await assert.rejects(
+      createReleaseManifest(inconsistent, { artifactsDirectory }),
+      /minimumOsVersion must be consistent for platform windows-x64/i
+    );
+  });
+});
+
+test("input schema requires a numeric dotted minimum OS version", async () => {
+  const schemaPath = fileURLToPath(new URL("../schemas/release-manifest-input.schema.json", import.meta.url));
+  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const artifact = schema.$defs.artifact;
+  assert.ok(artifact.required.includes("minimumOsVersion"));
+  const pattern = new RegExp(artifact.properties.minimumOsVersion.pattern);
+  for (const valid of ["10.0", "10.0.19045", "13.0.0", "6.1.0.0"]) {
+    assert.equal(pattern.test(valid), true, valid);
+  }
+  for (const invalid of ["", "10.0.19045-beta", "01.2.3", "1.2.3.4.5", "6.1.0-52-generic"]) {
+    assert.equal(pattern.test(invalid), false, invalid);
+  }
 });

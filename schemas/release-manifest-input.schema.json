@@ -98,7 +98,8 @@
       "required": [
         "platform",
         "format",
-        "file"
+        "file",
+        "minimumOsVersion"
       ],
       "properties": {
         "platform": {
@@ -122,6 +123,13 @@
           "type": "string",
           "minLength": 1,
           "pattern": "^(?!\\.{1,2}$)(?!.*[. ]$)(?![cC][oO][nN][ .]*(?:\\.|$))(?![pP][rR][nN][ .]*(?:\\.|$))(?![aA][uU][xX][ .]*(?:\\.|$))(?![nN][uU][lL][ .]*(?:\\.|$))(?![cC][oO][nN][iI][nN]\\$[ .]*(?:\\.|$))(?![cC][oO][nN][oO][uU][tT]\\$[ .]*(?:\\.|$))(?![cC][lL][oO][cC][kK]\\$[ .]*(?:\\.|$))(?![cC][oO][mM](?:[1-9]|[¹²³])[ .]*(?:\\.|$))(?![lL][pP][tT](?:[1-9]|[¹²³])[ .]*(?:\\.|$))[^/\\\\<>:\"|?*\\u0000-\\u001f]+$"
+        },
+        "minimumOsVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^(0|[1-9][0-9]*)(?:\\.(0|[1-9][0-9]*)){0,3}$",
+          "description": "Minimum operating-system version supported by this installer. Use the actual OS version for Windows/macOS and kernel version for Linux."
         }
       }
     }

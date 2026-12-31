@@ -100,7 +100,8 @@
         "format",
         "file",
         "sizeBytes",
-        "sha256"
+        "sha256",
+        "minimumOsVersion"
       ],
       "properties": {
         "platform": {
@@ -132,6 +133,13 @@
         "sha256": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "minimumOsVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^(0|[1-9][0-9]*)(?:\\.(0|[1-9][0-9]*)){0,3}$",
+          "description": "Minimum operating-system version supported by this installer. Use the actual OS version for Windows/macOS and kernel version for Linux."
         }
       }
     }

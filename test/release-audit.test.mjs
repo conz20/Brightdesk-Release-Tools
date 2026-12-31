@@ -13,6 +13,12 @@ import {
 } from "../scripts/release-audit-core.mjs";
 
 const SOURCE_COMMIT = "a".repeat(40);
+const MINIMUM_OS_VERSIONS = Object.freeze({
+  "windows-x64": "10.0.19045",
+  "macos-universal": "13.0.0",
+  "linux-x64": "6.1.0"
+});
+
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -35,7 +41,8 @@ async function createValidFixture() {
         format: spec.format,
         file,
         sizeBytes: content.byteLength,
-        sha256: sha256(content)
+        sha256: sha256(content),
+        minimumOsVersion: MINIMUM_OS_VERSIONS[spec.platform]
       });
     }
     repositories.push({
@@ -405,4 +412,42 @@ test("release manifest filename schema rejects names the auditor considers unsaf
   for (const filename of ["Brightdesk-suite-setup.exe", "Brightdesk Suite setup.exe"]) {
     assert.equal(filenamePattern.test(filename), true, `schema rejected safe filename: ${filename}`);
   }
+});
+
+test("auditor requires a valid minimum OS version on every signed artifact", async () => {
+  await withFixture(async ({ manifest }) => {
+    delete manifest.repositories[0].artifacts[0].minimumOsVersion;
+    const missing = await auditReleaseManifest(manifest);
+    assert.ok(missing.errors.some(message => message.includes("minimumOsVersion must be a valid numeric OS version")));
+
+    for (const value of ["", "10.0.19045-beta", "01.2.3", "1.2.3.4.5"]) {
+      manifest.repositories[0].artifacts[0].minimumOsVersion = value;
+      const report = await auditReleaseManifest(manifest);
+      assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be a valid numeric OS version")), value);
+    }
+  });
+});
+
+test("auditor rejects inconsistent minimum OS versions across formats and release targets", async () => {
+  await withFixture(async ({ manifest }) => {
+    manifest.repositories[0].artifacts.find(artifact => artifact.platform === "macos-universal").minimumOsVersion = "14.0";
+    let report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be consistent for platform macos-universal")));
+
+    manifest.repositories[0].artifacts.find(artifact => artifact.platform === "macos-universal").minimumOsVersion = MINIMUM_OS_VERSIONS["macos-universal"];
+    manifest.repositories.find(repository => repository.name === "Brightdesk-Pages").artifacts
+      .find(artifact => artifact.platform === "windows-x64").minimumOsVersion = "10.0.22000";
+    report = await auditReleaseManifest(manifest);
+    assert.ok(report.errors.some(message => message.includes("minimumOsVersion must be consistent for platform windows-x64")));
+  });
+});
+
+test("signed manifest schema requires a numeric minimum OS version on every artifact", async () => {
+  const schemaPath = fileURLToPath(new URL("../schemas/release-manifest.schema.json", import.meta.url));
+  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const artifact = schema.$defs.artifact;
+  assert.ok(artifact.required.includes("minimumOsVersion"));
+  const pattern = new RegExp(artifact.properties.minimumOsVersion.pattern);
+  for (const valid of ["10.0.19045", "13.0.0", "6.1.0"]) assert.equal(pattern.test(valid), true, valid);
+  for (const invalid of ["10.0.19045-beta", "01.2.3", "6.1.0-52-generic"]) assert.equal(pattern.test(invalid), false, invalid);
 });
