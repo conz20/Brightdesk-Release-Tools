@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants as fsConstants, createWriteStream } from "node:fs";
-import { lstat, mkdir, open, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
@@ -12,8 +12,8 @@ import { auditReleaseManifest } from "./release-audit-core.mjs";
 export const SYFT_VERSION = "1.58.0";
 export const SYFT_RELEASE_URL = "https://github.com/anchore/syft/releases/tag/v1.58.0";
 export const SBOM_FORMATS = Object.freeze([
-  Object.freeze({ format: "spdx-json", fileSuffix: ".spdx.json", documentType: "SPDX" }),
-  Object.freeze({ format: "cyclonedx-json", fileSuffix: ".cdx.json", documentType: "CycloneDX" })
+  Object.freeze({ format: "spdx-json", fileSuffix: ".spdx.json" }),
+  Object.freeze({ format: "cyclonedx-json", fileSuffix: ".cdx.json" })
 ]);
 
 function stableJson(value) {
@@ -45,11 +45,6 @@ async function assertSafeOutputLocation(artifactsDirectory, outputDirectory) {
   if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
     throw new Error("SBOM output parent must be a real directory, not a symbolic link.");
   }
-  const resolvedParent = await realpath(parentPath);
-  if (resolvedParent !== parentPath) {
-    throw new Error("SBOM output parent must not traverse symbolic-link directories.");
-  }
-
   try {
     await lstat(outputRoot);
     throw new Error("SBOM output directory already exists; refusing to overwrite existing evidence.");
