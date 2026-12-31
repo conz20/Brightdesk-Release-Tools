@@ -2,8 +2,9 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants as fsConstants, createWriteStream } from "node:fs";
-import { lstat, mkdir, readFile, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, realpath, rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 import { readManifestFile } from "./manifest-reader.mjs";
 import { auditReleaseManifest } from "./release-audit-core.mjs";
@@ -229,7 +230,7 @@ export async function createReleaseSboms({
     const provenanceBytes = Buffer.from(JSON.stringify(provenance, null, 2) + "\n", "utf8");
     const provenanceFile = "brightdesk-release-" + safeVersion + ".provenance.json";
     const provenancePath = resolve(outputRoot, provenanceFile);
-    const handle = await import("node:fs/promises").then(module => module.open(provenancePath, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600));
+    const handle = await open(provenancePath, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
     try {
       await handle.writeFile(provenanceBytes);
       await handle.sync();
@@ -269,7 +270,7 @@ function parseArguments(args) {
   return values;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   try {
     const args = parseArguments(process.argv.slice(2));
     const result = await createReleaseSboms({
